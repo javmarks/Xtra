@@ -274,7 +274,17 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
                 viewLifecycleOwner.lifecycleScope.launch {
                     repeatOnLifecycle(Lifecycle.State.STARTED) {
-                        requireActivity().trackPipAnimationHintView(playerLayout)
+                        try {
+                            requireActivity().trackPipAnimationHintView(playerLayout)
+                        } catch (e: IllegalStateException) {
+                            // Some devices report PiP feature support but reject PiP parameter updates.
+                            // Losing the optional animation hint must never crash playback.
+                            if (e.message?.contains("Device doesn't support picture-in-picture mode") == true) {
+                                android.util.Log.w("PlayerFragment", "PiP animation hint unavailable; continuing playback", e)
+                            } else {
+                                throw e
+                            }
+                        }
                     }
                 }
             }
