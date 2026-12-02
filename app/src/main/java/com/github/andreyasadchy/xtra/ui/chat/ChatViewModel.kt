@@ -229,7 +229,9 @@ class ChatViewModel(
     private val seenChatMessageIds = LinkedHashMap<String, Unit>()
     val chatMessages = mutableListOf<ChatMessage>()
     val autoCompleteList = mutableListOf<Any?>()
-    private val chatters = ConcurrentHashMap<String, Chatter>()
+    // Keep autocomplete usernames bounded independently from emotes and saved suggestions.
+    private val chatters = LinkedHashMap<String, Chatter>()
+    private val maxCachedChatters = 1_000
 
     fun startLive(networkLibrary: String?, recentMessagesUrl: String?, channelId: String?, channelLogin: String?, channelName: String?, streamId: String?) {
         // Reset session-scoped rankings even when the existing channel reader can be reused.
@@ -3271,12 +3273,20 @@ class ChatViewModel(
     }
 
     private fun addChatter(displayName: String?) {
-        if (displayName != null && !chatters.containsKey(displayName)) {
+        if (displayName.isNullOrBlank()) return
+        synchronized(autoCompleteList) {
+            if (chatters.containsKey(displayName)) return
+            if (chatters.size >= maxCachedChatters) {
+                val oldest = chatters.entries.iterator()
+                if (oldest.hasNext()) {
+                    val entry = oldest.next()
+                    oldest.remove()
+                    autoCompleteList.remove(entry.value)
+                }
+            }
             val chatter = Chatter(displayName)
             chatters[displayName] = chatter
-            synchronized(autoCompleteList) {
-                autoCompleteList.add(chatter)
-            }
+            autoCompleteList.add(chatter)
         }
     }
 
