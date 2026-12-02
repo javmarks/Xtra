@@ -96,15 +96,17 @@ class AutoCompleteAdapter<T>(
             return if (constraint.isNullOrBlank()) {
                 FilterResults()
             } else {
+                // Copy while holding the same lock used by ChatViewModel list updates.
+                // Filtering the snapshot avoids iterating a list while chat callbacks mutate it.
                 val list = synchronized(originalValues) {
-                    originalValues
+                    originalValues.toList()
                 }
                 val regex = constraint.map {
                     "${Pattern.quote(it.lowercase())}\\S*?"
                 }.joinToString("").toRegex()
                 val results = list.filter {
                     regex.matches(it.toString().lowercase())
-                }
+                }.toMutableList()
                 FilterResults().apply {
                     values = results
                     count = results.size
