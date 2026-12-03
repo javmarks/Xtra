@@ -126,6 +126,9 @@ class ChatReplayManager(
                     }
                 }
                 if (requestGeneration != loadGeneration || !isActive) return@launch
+                // Keep the currently visible chat while a seek request is in flight.
+                // Replace it only after the new position's messages have loaded.
+                if (position != null) listener.clearMessages()
                 // VideoComment createdAt is wrong on highlights
                 useOffsetSeconds = if (createdAt != null) {
                     val first = messages.firstOrNull()
@@ -203,6 +206,8 @@ class ChatReplayManager(
                         }
                     }
                     if (requestGeneration != loadGeneration || !isActive) return@launch
+                    // The primary query failed; retain the old chat until this fallback succeeds too.
+                    if (position != null) listener.clearMessages()
                     useOffsetSeconds = if (createdAt != null) {
                         val first = messages.firstOrNull()
                         val last = messages.lastOrNull()
@@ -294,9 +299,7 @@ class ChatReplayManager(
                 isLoading = false
                 cursor = null
                 list.clear()
-                coroutineScope.launch {
-                    listener.clearMessages()
-                }
+                // Do not clear the visible chat until the seek's replacement messages arrive.
                 load(position + startTime)
             } else {
                 messageJob?.cancel()
