@@ -2652,11 +2652,15 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     protected fun setPipActions(playing: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            isAdded &&
+            !requireActivity().isFinishing &&
+            !requireActivity().isDestroyed &&
             requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
             requireContext().prefs().getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)
         ) {
-            requireActivity().setPictureInPictureParams(
-                PictureInPictureParams.Builder().apply {
+            try {
+                requireActivity().setPictureInPictureParams(
+                    PictureInPictureParams.Builder().apply {
                     setActions(listOf(
                         RemoteAction(
                             Icon.createWithResource(requireContext(), R.drawable.baseline_audiotrack_black_24),
@@ -2695,8 +2699,17 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             )
                         }
                     ))
-                }.build()
-            )
+                    }.build()
+                )
+            } catch (e: IllegalStateException) {
+                // Some devices advertise PiP support but reject parameter updates during
+                // activity teardown. PiP actions are optional and must not crash playback.
+                if (e.message?.contains("Device doesn't support picture-in-picture mode") == true) {
+                    android.util.Log.w("PlayerFragment", "PiP actions unavailable; continuing playback", e)
+                } else {
+                    throw e
+                }
+            }
         }
     }
 
