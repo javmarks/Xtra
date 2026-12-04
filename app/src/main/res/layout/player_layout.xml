@@ -304,6 +304,17 @@
 
     <LinearLayout
         android:id="@+id/bottomRightLayout"
+        <ImageButton
+            android:id="@+id/cast"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/cast_to_tv"
+            android:src="@drawable/baseline_cast_black_24"
+            android:visibility="gone"
+            app:tint="@android:color/white"
+            tools:visibility="visible" />
+
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_above="@id/bottomLayout"
