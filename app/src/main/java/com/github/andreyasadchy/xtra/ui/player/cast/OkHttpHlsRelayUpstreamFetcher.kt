@@ -3,6 +3,7 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 import okhttp3.Call
 import okhttp3.Request
 import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
 import java.io.IOException
 import java.net.URI
 
@@ -22,12 +23,14 @@ internal class OkHttpHlsRelayUpstreamFetcher(
         ?: throw IllegalArgumentException("Relay requires an OkHttpClient with enforceable DNS policy")
 
     // Clone the source client to retain its timeouts and connection settings while
-    // installing connection-time DNS validation. Proxy routes are rejected below.
-    // Unknown Call.Factory implementations fail closed until they provide equivalent
-    // connection-time DNS validation.
-    private val safeCallFactory: Call.Factory = sourceClient.newBuilder()
-        .dns(HlsRelayPublicHostDns())
-        .build()
+    // installing connection-time DNS validation. Remove BODY loggers so signed HLS
+    // URLs and media payloads are never copied into debug logs by this relay.
+    // Proxy routes are rejected below. Unknown Call.Factory implementations fail closed.
+    private val safeCallFactory: Call.Factory = sourceClient.newBuilder().apply {
+        interceptors().removeAll { it is HttpLoggingInterceptor }
+        networkInterceptors().removeAll { it is HttpLoggingInterceptor }
+        dns(HlsRelayPublicHostDns())
+    }.build()
 
     @Throws(IOException::class)
     override fun fetch(
