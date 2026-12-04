@@ -55,7 +55,7 @@ internal class HlsRelayHttpServer(
         val response = try {
             upstream.fetch(upstreamUri, headers)
         } catch (_: IOException) {
-            return textResponse(Response.Status.BAD_GATEWAY, "Upstream request failed")
+            return textResponse(RelayStatus(502, "Bad Gateway"), "Upstream request failed")
         }
 
         try {
