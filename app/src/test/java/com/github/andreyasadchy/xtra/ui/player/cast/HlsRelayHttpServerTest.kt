@@ -521,4 +521,48 @@ class HlsRelayHttpServerTest {
             server.closeRelay()
         }
     }
+    @Test
+    fun playlistReaderMakesProgressWhenInputStreamReturnsZero() {
+        val registry = HlsRelayResourceRegistry()
+        val resourceId = registry.register(URI("https://cdn.example.test/live/index.m3u8"))
+        val playlist = "#EXTM3U\\nsegment.ts\\n".toByteArray()
+        var firstRead = true
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    -1,
+                    emptyMap(),
+                    object : ByteArrayInputStream(playlist) {
+                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                            if (firstRead) {
+                                firstRead = false
+                                return 0
+                            }
+                            return super.read(buffer, offset, length)
+                        }
+                    }
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(200, connection.responseCode)
+                assertTrue(connection.inputStream.bufferedReader().readText().contains("segment.ts"))
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
 }
