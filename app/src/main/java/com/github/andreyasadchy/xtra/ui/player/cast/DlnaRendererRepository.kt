@@ -30,11 +30,15 @@ internal class DlnaRendererRepository(context: Context) {
         for (response in responses) {
             val remainingMs = ((deadline - System.nanoTime()) / 1_000_000L).toInt()
             if (remainingMs <= 0) break
-            val perRequestMs = minOf(MAX_DESCRIPTION_REQUEST_MS, remainingMs)
+            // Connect and read are separate blocking phases. Split the remaining
+            // budget between them so a slow renderer cannot consume nearly twice
+            // the time left in the description phase.
+            val perPhaseTimeoutMs = minOf(MAX_DESCRIPTION_REQUEST_MS, remainingMs / 2)
+            if (perPhaseTimeoutMs <= 0) break
             val device = DlnaDeviceDescriptionFetcher.fetch(
                 response,
-                connectTimeoutMs = perRequestMs,
-                readTimeoutMs = perRequestMs
+                connectTimeoutMs = perPhaseTimeoutMs,
+                readTimeoutMs = perPhaseTimeoutMs
             ) ?: continue
             renderers += Renderer(response.uniqueServiceName, device)
         }
