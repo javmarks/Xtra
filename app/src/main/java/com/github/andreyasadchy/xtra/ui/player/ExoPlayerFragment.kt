@@ -464,8 +464,10 @@ class ExoPlayerFragment : PlayerFragment() {
     override fun playPause() {
         val service = playbackService ?: return
         if (service.isCasting()) {
+            val currentlyPlaying = latestCastingStatus?.transportState
+                ?.let { it == "PLAYING" || it == "TRANSITIONING" } ?: true
             viewLifecycleOwner.lifecycleScope.launch {
-                service.toggleCastingPlayback()
+                service.toggleCastingPlayback(currentlyPlaying)
             }
         } else {
             service.togglePause()
