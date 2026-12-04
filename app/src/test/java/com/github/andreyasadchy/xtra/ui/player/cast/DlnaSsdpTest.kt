@@ -85,4 +85,16 @@ class DlnaSsdpTest {
             )
         )
     }
+
+    @Test
+    fun rejectsDuplicateSsdpHeaders() {
+        val prefix =
+            "HTTP/1.1 200 OK\\r\\n" +
+                "LOCATION: http://192.168.1.40/device.xml\\r\\n" +
+                "ST: ${DlnaSsdp.SEARCH_TARGET}\\r\\n" +
+                "USN: uuid:renderer\\r\\n"
+        assertNull(DlnaSsdp.parseResponse(prefix + "LOCATION: http://192.168.1.41/device.xml\\r\\n\\r\\n"))
+        assertNull(DlnaSsdp.parseResponse(prefix + "ST: ${DlnaSsdp.SEARCH_TARGET}\\r\\n\\r\\n"))
+    }
+
 }
