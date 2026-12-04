@@ -54,7 +54,9 @@ internal class HlsRelayHttpServer(
         val headers = HlsRelayRequestHeaders.upstreamHeaders(session.headers)
         val response = try {
             upstream.fetch(upstreamUri, headers)
-        } catch (_: IOException) {
+        } catch (_: Exception) {
+            // Policy rejections and unexpected adapter failures must become a bounded
+            // relay error, not escape the NanoHTTPD request thread.
             return textResponse(RelayStatus(502, "Bad Gateway"), "Upstream request failed")
         }
 
