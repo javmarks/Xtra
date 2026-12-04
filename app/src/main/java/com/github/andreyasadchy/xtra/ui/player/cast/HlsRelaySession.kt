@@ -38,13 +38,17 @@ internal class HlsRelaySession(
             "Master playlist URL is invalid"
         }
 
-        server.start(SOCKET_READ_TIMEOUT_MS, false)
-        started = true
         return try {
+            server.start(SOCKET_READ_TIMEOUT_MS, false)
+            started = true
             val resourceId = registry.register(masterPlaylistUri)
             server.resourceUrl(resourceId).also { rootPlaylistUrl = it }
         } catch (error: Exception) {
-            close()
+            // A bind/start failure can happen before started becomes true. Always stop
+            // the NanoHTTPD instance and clear session resources before allowing retry.
+            started = false
+            rootPlaylistUrl = null
+            server.closeRelay()
             throw error
         }
     }
