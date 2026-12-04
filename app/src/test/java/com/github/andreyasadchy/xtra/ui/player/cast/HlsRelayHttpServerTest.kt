@@ -123,4 +123,89 @@ class HlsRelayHttpServerTest {
         }
     }
 
+
+    @Test
+    fun closesBufferedPlaylistBodyBeforeReturningResponse() {
+        val registry = HlsRelayResourceRegistry()
+        val playlistUri = URI("https://cdn.example.test/live/index.m3u8")
+        var bodyClosed = false
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    -1,
+                    emptyMap(),
+                    object : ByteArrayInputStream("#EXTM3U\\nsegment.ts\\n".toByteArray()) {
+                        override fun close() {
+                            bodyClosed = true
+                            super.close()
+                        }
+                    }
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+        val playlistId = registry.register(playlistUri)
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(playlistId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(200, connection.responseCode)
+                connection.inputStream.bufferedReader().readText()
+                assertTrue("Buffered upstream playlist must close after rewrite", bodyClosed)
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+    @Test
+    fun closesOversizedPlaylistBodyWhenRejectingIt() {
+        val registry = HlsRelayResourceRegistry()
+        val playlistUri = URI("https://cdn.example.test/live/index.m3u8")
+        var bodyClosed = false
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    -1,
+                    emptyMap(),
+                    object : ByteArrayInputStream(ByteArray(2 * 1024 * 1024 + 1)) {
+                        override fun close() {
+                            bodyClosed = true
+                            super.close()
+                        }
+                    }
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+        val playlistId = registry.register(playlistUri)
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(playlistId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(502, connection.responseCode)
+                assertTrue("Rejected playlist body must be closed", bodyClosed)
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+
 }
