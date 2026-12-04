@@ -65,6 +65,7 @@ internal class HlsRelayHttpServer(
         val rewritePlaylist = isPlaylist(upstreamUri, mimeType) &&
             response.statusCode in 200..299
 
+        var handedOffToNanoHttpd = false
         try {
             val body: InputStream
             val length: Long
@@ -98,13 +99,16 @@ internal class HlsRelayHttpServer(
             }
             copySafeResponseHeaders(response.headers, relayResponse)
             relayResponse.addHeader("Cache-Control", "no-store")
+            handedOffToNanoHttpd = !rewritePlaylist
             return relayResponse
         } catch (_: Exception) {
             return textResponse(RelayStatus(502, "Bad Gateway"), "Unable to process upstream response")
         } finally {
-            // A rewritten playlist has been fully buffered, so its upstream response can
-            // be closed now. Segment and upstream error bodies are owned by NanoHTTPD.
-            if (rewritePlaylist) {
+            // A rewritten playlist is fully buffered and can be closed immediately.
+            // For streamed bodies, ownership transfers only after the response is
+            // successfully constructed and returned to NanoHTTPD. Close on every
+            // earlier failure to avoid leaking the upstream OkHttp response.
+            if (rewritePlaylist || !handedOffToNanoHttpd) {
                 try { response.close() } catch (_: IOException) { }
             }
         }
