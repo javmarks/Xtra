@@ -203,7 +203,7 @@ internal object DlnaLanHttpClient {
         }
     }
 
-    private fun readChunked(input: InputStream, limit: Int): ByteArray {
+    internal fun readChunked(input: InputStream, limit: Int): ByteArray {
         val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
         while (true) {
             val line = readLine(input, MAX_HEADER_BYTES)
