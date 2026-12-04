@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.app.AlertDialog
 import android.content.ServiceConnection
 import android.graphics.Color
 import android.os.Build
@@ -30,6 +31,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.model.VideoQuality
@@ -37,9 +39,13 @@ import com.github.andreyasadchy.xtra.player.lowlatency.TwitchVodUnmuteDataSource
 import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GamePagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.player.cast.DlnaRendererRepository
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.prefs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -341,6 +347,78 @@ class ExoPlayerFragment : PlayerFragment() {
         requireContext().startService(intent)
         requireContext().bindService(intent, connection, Context.BIND_AUTO_CREATE)
         serviceConnection = connection
+    }
+
+    override fun isCasting(): Boolean = playbackService?.isCasting() == true
+
+    override fun stopCasting() {
+        val service = playbackService ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { service.stopCasting() }
+                if (view != null) {
+                    Toast.makeText(requireContext(), R.string.casting_stopped, Toast.LENGTH_SHORT).show()
+                }
+            } catch (error: Exception) {
+                if (view != null) {
+                    Toast.makeText(requireContext(), error.message ?: getString(R.string.player_error), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    override fun castToDevice() {
+        val service = playbackService ?: return
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val renderers = withContext(Dispatchers.IO) {
+                    DlnaRendererRepository(appContext).discover().filter { it.canPlayMedia }
+                }
+                if (view == null) return@launch
+                if (renderers.isEmpty()) {
+                    Toast.makeText(requireContext(), R.string.no_dlna_renderers, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.cast_to_tv)
+                    .setItems(renderers.map { it.displayName }.toTypedArray()) { _, index ->
+                        val selected = renderers[index]
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                val started = withContext(Dispatchers.IO) {
+                                    service.castToRenderer(selected)
+                                }
+                                if (view != null) {
+                                    Toast.makeText(
+                                        requireContext(),
+                                        if (started) R.string.casting_started else R.string.player_error,
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            } catch (error: Exception) {
+                                if (view != null) {
+                                    Toast.makeText(
+                                        requireContext(),
+                                        error.message ?: getString(R.string.player_error),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            } catch (error: Exception) {
+                if (view != null) {
+                    Toast.makeText(
+                        requireContext(),
+                        error.message ?: getString(R.string.player_error),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
     }
 
     override fun getCurrentPosition() = playbackService?.player?.currentPosition
