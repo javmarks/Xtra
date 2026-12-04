@@ -5,6 +5,7 @@ import okhttp3.Request
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.net.URI
+import java.net.Proxy
 
 /**
  * Executes registered HLS resource requests with an injected OkHttp Call.Factory.
@@ -17,21 +18,38 @@ internal class OkHttpHlsRelayUpstreamFetcher(
     private val userAgent: String? = null
 ) : HlsRelayHttpServer.UpstreamFetcher {
 
+    private val sourceClient: OkHttpClient = callFactory as? OkHttpClient
+        ?: throw IllegalArgumentException("Relay requires an OkHttpClient with enforceable DNS policy")
+
     // Clone the selected OkHttp client so its proxy, authentication, timeouts, and
     // connection settings remain intact while validated DNS answers are pinned.
     // Unknown Call.Factory implementations fail closed until they provide equivalent
     // connection-time DNS validation.
-    private val safeCallFactory: Call.Factory = (callFactory as? OkHttpClient)
-        ?.newBuilder()
-        ?.dns(HlsRelayPublicHostDns())
-        ?.build()
-        ?: throw IllegalArgumentException("Relay requires an OkHttpClient with enforceable DNS policy")
+    private val safeCallFactory: Call.Factory = sourceClient.newBuilder()
+        .dns(HlsRelayPublicHostDns())
+        .build()
 
     @Throws(IOException::class)
     override fun fetch(
         uri: URI,
         requestHeaders: Map<String, String>
     ): HlsRelayHttpServer.UpstreamResponse {
+        // A proxy may resolve the destination outside this device, bypassing the
+        // validated DNS answers. Until a proxy-side destination policy is available,
+        // reject proxied routes rather than silently bypassing or weakening Xtra's route.
+        try {
+            val selected = sourceClient.proxySelector.select(uri)
+            if (sourceClient.proxy != null && sourceClient.proxy != Proxy.NO_PROXY ||
+                selected.any { it != Proxy.NO_PROXY }
+            ) {
+                throw IOException("HLS relay currently requires a direct network route")
+            }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException("Unable to verify relay network route", e)
+        }
+
         try {
             HlsRelayPublicHostPolicy.requirePublicHttpTarget(uri)
         } catch (e: IllegalArgumentException) {
