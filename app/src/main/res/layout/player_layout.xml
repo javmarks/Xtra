@@ -304,6 +304,13 @@
 
     <LinearLayout
         android:id="@+id/bottomRightLayout"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_above="@id/bottomLayout"
+        android:layout_alignParentEnd="true"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="5dp">
+
         <ImageButton
             android:id="@+id/cast"
             android:layout_width="40dp"
@@ -314,13 +321,6 @@
             android:visibility="gone"
             app:tint="@android:color/white"
             tools:visibility="visible" />
-
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_above="@id/bottomLayout"
-        android:layout_alignParentEnd="true"
-        android:layout_marginEnd="10dp"
-        android:layout_marginBottom="5dp">
 
         <ImageButton
             android:id="@+id/subtitles"
