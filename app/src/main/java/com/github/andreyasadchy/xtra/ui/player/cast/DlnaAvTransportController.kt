@@ -20,21 +20,10 @@ internal class DlnaAvTransportController(
         if (!mediaUri.scheme.equals("http", true) && !mediaUri.scheme.equals("https", true)) return false
         if (mediaUri.userInfo != null || mediaUri.fragment != null) return false
 
-        val metadata = didlMetadata(mediaUri.toString(), title)
-        val setUri = soapEnvelope(
-            "SetAVTransportURI",
-            """
-                <InstanceID>0</InstanceID>
-                <CurrentURI>${xmlEscape(mediaUri.toString())}</CurrentURI>
-                <CurrentURIMetaData>${xmlEscape(metadata)}</CurrentURIMetaData>
-            """.trimIndent()
-        )
+        val setUri = DlnaSoapMessageBuilder.setUri(mediaUri.toString(), title)
         if (!send(endpoint, "SetAVTransportURI", setUri)) return false
 
-        val play = soapEnvelope(
-            "Play",
-            "<InstanceID>0</InstanceID><Speed>1</Speed>"
-        )
+        val play = DlnaSoapMessageBuilder.play()
         return send(endpoint, "Play", play)
     }
 
@@ -57,7 +46,7 @@ internal class DlnaAvTransportController(
     private fun sendAction(action: String, arguments: String): Boolean {
         val endpoint = device.avTransportControlUrl ?: return false
         if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return false
-        return send(endpoint, action, soapEnvelope(action, arguments))
+        return send(endpoint, action, DlnaSoapMessageBuilder.action(action, arguments))
     }
 
     private fun send(endpoint: URI, action: String, body: String): Boolean {
@@ -118,38 +107,6 @@ internal class DlnaAvTransportController(
             !address.isLoopbackAddress && !address.isLinkLocalAddress &&
             !address.isAnyLocalAddress && address.hostAddress == host
     }
-
-    private fun didlMetadata(uri: String, title: String): String {
-        val safeTitle = xmlEscape(title.take(256))
-        val safeUri = xmlEscape(uri)
-        return """
-            <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"
-                xmlns:dc="http://purl.org/dc/elements/1.1/"
-                xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">
-              <item id="0" parentID="-1" restricted="1">
-                <dc:title>$safeTitle</dc:title>
-                <upnp:class>object.item.videoItem</upnp:class>
-                <res protocolInfo="http-get:*:application/vnd.apple.mpegurl:*">$safeUri</res>
-              </item>
-            </DIDL-Lite>
-        """.trimIndent()
-    }
-
-    private fun soapEnvelope(action: String, arguments: String): String =
-        """<?xml version="1.0" encoding="utf-8"?>
-           <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
-             s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
-             <s:Body><u:$action xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
-               $arguments
-             </u:$action></s:Body>
-           </s:Envelope>""".trimIndent()
-
-    private fun xmlEscape(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
 
     companion object {
         private const val TIMEOUT_MS = 3_000
