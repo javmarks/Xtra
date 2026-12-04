@@ -4,6 +4,8 @@ import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.URI
+import java.net.Inet4Address
+import java.net.InetAddress
 
 /**
  * Minimal synchronous AVTransport client. Invoke on Dispatchers.IO.
@@ -106,6 +108,13 @@ internal class DlnaAvTransportController(
         ) return false
         val host = endpoint.host ?: return false
         if (!host.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) return false
+        val address = try { InetAddress.getByName(host) } catch (_: Exception) { return false }
+        return address is Inet4Address && address.isSiteLocalAddress &&
+            !address.isLoopbackAddress && !address.isLinkLocalAddress &&
+            !address.isAnyLocalAddress && address.hostAddress == host
+    }
+
+    private fun isPrivateIpv4(host: String): Boolean {
         val address = try { InetAddress.getByName(host) } catch (_: Exception) { return false }
         return address is Inet4Address && address.isSiteLocalAddress &&
             !address.isLoopbackAddress && !address.isLinkLocalAddress &&
