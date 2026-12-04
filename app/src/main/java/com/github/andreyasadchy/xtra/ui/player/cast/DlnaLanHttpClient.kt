@@ -56,7 +56,7 @@ internal object DlnaLanHttpClient {
         require(port in 1..65535)
         val path = (uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/") +
             (uri.rawQuery?.let { "?$it" } ?: "")
-        require(path.startsWith("/") && !path.contains('\r') && !path.contains('\n'))
+        require(path.startsWith("/") && path.all { it.code in 0x21..0x7e })
 
         Socket().use { socket ->
             socket.connect(InetSocketAddress(InetAddress.getByName(host), port), connectTimeoutMs)
