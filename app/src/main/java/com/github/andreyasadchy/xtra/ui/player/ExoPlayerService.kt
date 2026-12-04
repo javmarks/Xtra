@@ -2357,6 +2357,9 @@ class ExoPlayerService : BasePlaybackService() {
         // can be a master playlist even when the player has switched to a signed
         // quality-specific media playlist (notably token-skipped VOD playback).
         val sourceUrl = withContext(Dispatchers.Main) {
+            require(!videoSwapActive && !playingAds && !proxyMediaPlaylist) {
+                "Casting is unavailable while an alternate video or ad source is active"
+            }
             (secondaryPlayer ?: player)?.currentMediaItem?.localConfiguration?.uri?.toString()
         }?.takeIf { it.isNotBlank() } ?: return false
         require(type == STREAM || type == VIDEO) {
