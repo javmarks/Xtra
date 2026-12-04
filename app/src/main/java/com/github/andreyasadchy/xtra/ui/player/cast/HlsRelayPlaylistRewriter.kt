@@ -10,7 +10,7 @@ import java.net.URISyntaxException
  * This class deliberately performs no I/O and keeps no playlist or segment data in memory.
  */
 internal object HlsRelayPlaylistRewriter {
-    private val uriAttribute = Regex("""(?i)(\\bURI\\s*=\\s*")([^"]*)(")""")
+    private val uriAttribute = Regex("""(?i)(\bURI\s*=\s*")([^"]*)(")""")
 
     /**
      * @param playlist HLS playlist text as received from the upstream server.
@@ -57,7 +57,6 @@ internal object HlsRelayPlaylistRewriter {
         val resolved = try {
             baseUri.resolve(URI(reference))
         } catch (_: URISyntaxException) {
-            // Keep malformed references intact; the relay layer can report them.
             return reference
         } catch (_: IllegalArgumentException) {
             return reference
