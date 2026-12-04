@@ -89,6 +89,11 @@ class ExoPlayerFragment : PlayerFragment() {
         }
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackService?.isCasting() == true) {
+                    latestCastingStatus?.let(::updateCastingPlaybackUi)
+                    binding.bufferingIndicator.isVisible = false
+                    return
+                }
                 binding.bufferingIndicator.isVisible = playbackState == Player.STATE_BUFFERING
                 val showPlayButton = Util.shouldShowPlayButton(playbackService?.player)
                 if (showPlayButton) {
@@ -109,6 +114,11 @@ class ExoPlayerFragment : PlayerFragment() {
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playbackService?.isCasting() == true) {
+                    latestCastingStatus?.let(::updateCastingPlaybackUi)
+                    binding.bufferingIndicator.isVisible = false
+                    return
+                }
                 binding.bufferingIndicator.isVisible = playbackService?.player?.playbackState == Player.STATE_BUFFERING
                 val showPlayButton = Util.shouldShowPlayButton(playbackService?.player)
                 if (showPlayButton) {
@@ -129,6 +139,10 @@ class ExoPlayerFragment : PlayerFragment() {
             }
 
             override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                if (playbackService?.isCasting() == true) {
+                    latestCastingStatus?.let(::updateCastingPlaybackUi)
+                    return
+                }
                 if (Util.shouldShowPlayButton(playbackService?.player)) {
                     binding.playerControls.playPause.setImageResource(R.drawable.baseline_play_arrow_black_48)
                     binding.playerControls.playPause.visibility = View.VISIBLE
@@ -156,6 +170,7 @@ class ExoPlayerFragment : PlayerFragment() {
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (playbackService?.isCasting() == true) return
                 val duration = playbackService?.player?.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0
                 binding.playerControls.progressBar.setDuration(duration)
                 binding.playerControls.duration.text = DateUtils.formatElapsedTime(duration / 1000)
@@ -188,6 +203,7 @@ class ExoPlayerFragment : PlayerFragment() {
             }
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                if (playbackService?.isCasting() == true) return
                 val duration = playbackService?.player?.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0
                 binding.playerControls.progressBar.setDuration(duration)
                 binding.playerControls.duration.text = DateUtils.formatElapsedTime(duration / 1000)
