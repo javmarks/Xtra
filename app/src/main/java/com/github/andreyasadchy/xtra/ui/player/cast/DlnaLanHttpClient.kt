@@ -1,0 +1,206 @@
+package com.github.andreyasadchy.xtra.ui.player.cast
+
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URI
+
+/**
+ * Tiny HTTP/1.1 client for UPnP endpoints on the user's private IPv4 LAN.
+ * It deliberately bypasses URLConnection's global cleartext policy only for
+ * validated numeric private addresses; redirects and other destinations are refused.
+ */
+internal object DlnaLanHttpClient {
+    data class Response(
+        val statusCode: Int,
+        val headers: Map<String, String>,
+        val body: ByteArray
+    ) {
+        fun header(name: String): String? = headers[name.lowercase()]
+    }
+
+    fun get(uri: URI, connectTimeoutMs: Int, readTimeoutMs: Int, maxBodyBytes: Int): Response =
+        request(uri, "GET", emptyMap(), ByteArray(0), connectTimeoutMs, readTimeoutMs, maxBodyBytes)
+
+    fun post(
+        uri: URI,
+        headers: Map<String, String>,
+        body: ByteArray,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        maxBodyBytes: Int
+    ): Response = request(uri, "POST", headers, body, connectTimeoutMs, readTimeoutMs, maxBodyBytes)
+
+    private fun request(
+        uri: URI,
+        method: String,
+        headers: Map<String, String>,
+        body: ByteArray,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        maxBodyBytes: Int
+    ): Response {
+        require(method == "GET" || method == "POST")
+        require(connectTimeoutMs in 1..MAX_TIMEOUT_MS && readTimeoutMs in 1..MAX_TIMEOUT_MS)
+        require(maxBodyBytes in 0..MAX_BODY_BYTES)
+        val host = uri.host ?: throw IllegalArgumentException("Missing LAN host")
+        require(uri.scheme.equals("http", true) && isPrivateIpv4(host)) {
+            "Only private IPv4 HTTP endpoints are permitted"
+        }
+        require(uri.userInfo == null && uri.fragment == null)
+        val port = if (uri.port == -1) 80 else uri.port
+        require(port in 1..65535)
+        val path = (uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/") +
+            (uri.rawQuery?.let { "?$it" } ?: "")
+        require(path.startsWith("/") && !path.contains('\r') && !path.contains('\n'))
+
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(InetAddress.getByName(host), port), connectTimeoutMs)
+            socket.soTimeout = readTimeoutMs
+            socket.tcpNoDelay = true
+            val output = socket.getOutputStream()
+            val requestHeaders = linkedMapOf(
+                "Host" to if (port == 80) host else "$host:$port",
+                "Connection" to "close",
+                "Accept" to "*/*"
+            )
+            headers.forEach { (name, value) ->
+                require(name.matches(Regex("[A-Za-z0-9-]{1,64}")))
+                require(value.length <= 4096 && !value.contains('\r') && !value.contains('\n'))
+                requestHeaders[name] = value
+            }
+            if (method == "POST") {
+                requestHeaders["Content-Length"] = body.size.toString()
+            }
+            val head = buildString {
+                append(method).append(' ').append(path).append(" HTTP/1.1\r\n")
+                requestHeaders.forEach { (name, value) ->
+                    append(name).append(": ").append(value).append("\r\n")
+                }
+                append("\r\n")
+            }.toByteArray(Charsets.US_ASCII)
+            output.write(head)
+            if (body.isNotEmpty()) output.write(body)
+            output.flush()
+
+            val input = BufferedInputStream(socket.getInputStream())
+            val statusLine = readLine(input, MAX_HEADER_BYTES)
+            val statusMatch = Regex("HTTP/1\\.[01] ([0-9]{3})(?: .*)?").matchEntire(statusLine)
+                ?: throw IllegalStateException("Invalid LAN HTTP status")
+            val status = statusMatch.groupValues[1].toInt()
+            val responseHeaders = linkedMapOf<String, String>()
+            var headerBytes = statusLine.length + 2
+            while (true) {
+                val line = readLine(input, MAX_HEADER_BYTES - headerBytes)
+                headerBytes += line.length + 2
+                if (headerBytes > MAX_HEADER_BYTES) throw IllegalStateException("LAN HTTP headers too large")
+                if (line.isEmpty()) break
+                val colon = line.indexOf(':')
+                if (colon <= 0) throw IllegalStateException("Invalid LAN HTTP header")
+                val name = line.substring(0, colon).trim().lowercase()
+                val value = line.substring(colon + 1).trim()
+                if (name.isEmpty() || value.contains('\r') || value.contains('\n')) {
+                    throw IllegalStateException("Invalid LAN HTTP header")
+                }
+                responseHeaders.putIfAbsent(name, value)
+            }
+            if (status in 300..399) throw IllegalStateException("LAN HTTP redirects are not allowed")
+            val transferEncoding = responseHeaders["transfer-encoding"].orEmpty()
+            val contentLength = responseHeaders["content-length"]?.toLongOrNull()
+            val responseBody = when {
+                transferEncoding.equals("chunked", true) ->
+                    readChunked(input, maxBodyBytes)
+                contentLength != null -> {
+                    require(contentLength in 0..maxBodyBytes.toLong()) { "LAN HTTP response too large" }
+                    readExactly(input, contentLength.toInt())
+                }
+                status == 204 || status == 304 -> ByteArray(0)
+                else -> readToEnd(input, maxBodyBytes)
+            }
+            return Response(status, responseHeaders, responseBody)
+        }
+    }
+
+    private fun readLine(input: InputStream, remaining: Int): String {
+        require(remaining > 0)
+        val bytes = ByteArrayOutputStream()
+        var previous = -1
+        while (bytes.size() <= remaining) {
+            val value = input.read()
+            if (value == -1) throw IllegalStateException("Unexpected end of LAN HTTP headers")
+            if (previous == 13 && value == 10) {
+                val line = bytes.toByteArray()
+                if (line.isNotEmpty()) line[line.size - 1] = line.last()
+                return line.toString(Charsets.US_ASCII).dropLast(1)
+            }
+            bytes.write(value)
+            previous = value
+        }
+        throw IllegalStateException("LAN HTTP header line too long")
+    }
+
+    private fun readExactly(input: InputStream, length: Int): ByteArray {
+        val result = ByteArray(length)
+        var offset = 0
+        while (offset < length) {
+            val count = input.read(result, offset, length - offset)
+            if (count < 0) throw IllegalStateException("Truncated LAN HTTP response")
+            offset += count
+        }
+        return result
+    }
+
+    private fun readToEnd(input: InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) return output.toByteArray()
+            require(output.size() + count <= limit) { "LAN HTTP response too large" }
+            output.write(buffer, 0, count)
+        }
+    }
+
+    private fun readChunked(input: InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
+        while (true) {
+            val line = readLine(input, MAX_HEADER_BYTES)
+            val sizeText = line.substringBefore(';').trim()
+            val size = sizeText.toLongOrNull(16)
+                ?: throw IllegalStateException("Invalid chunk size")
+            if (size == 0L) {
+                // Consume optional trailer headers, bounded by the same header budget.
+                var total = 0
+                while (true) {
+                    val trailer = readLine(input, MAX_HEADER_BYTES - total)
+                    total += trailer.length + 2
+                    if (total > MAX_HEADER_BYTES) throw IllegalStateException("Chunk trailers too large")
+                    if (trailer.isEmpty()) break
+                }
+                return output.toByteArray()
+            }
+            require(size <= limit.toLong() - output.size()) { "LAN HTTP response too large" }
+            val chunk = readExactly(input, size.toInt())
+            output.write(chunk)
+            if (input.read() != 13 || input.read() != 10) {
+                throw IllegalStateException("Invalid chunk terminator")
+            }
+        }
+    }
+
+    private fun isPrivateIpv4(host: String): Boolean {
+        if (!host.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) return false
+        val address = try { InetAddress.getByName(host) } catch (_: Exception) { return false }
+        return address is Inet4Address && address.isSiteLocalAddress &&
+            !address.isLoopbackAddress && !address.isLinkLocalAddress &&
+            !address.isAnyLocalAddress && address.hostAddress == host
+    }
+
+    private const val MAX_TIMEOUT_MS = 5_000
+    private const val MAX_HEADER_BYTES = 16 * 1024
+    private const val MAX_BODY_BYTES = 2 * 1024 * 1024
+}
