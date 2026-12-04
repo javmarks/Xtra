@@ -21,9 +21,11 @@ internal class OkHttpHlsRelayUpstreamFetcher(
         uri: URI,
         requestHeaders: Map<String, String>
     ): HlsRelayHttpServer.UpstreamResponse {
-        require(uri.scheme.equals("https", ignoreCase = true) ||
-            uri.scheme.equals("http", ignoreCase = true))
-        require(uri.host != null && uri.userInfo == null)
+        try {
+            HlsRelayPublicHostPolicy.requirePublicHttpTarget(uri)
+        } catch (e: IllegalArgumentException) {
+            throw IOException("Relay target rejected by host policy", e)
+        }
 
         val request = Request.Builder()
             .url(uri.toASCIIString())
