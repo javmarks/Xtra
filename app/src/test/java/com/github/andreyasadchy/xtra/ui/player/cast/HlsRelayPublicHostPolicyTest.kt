@@ -41,4 +41,22 @@ class HlsRelayPublicHostPolicyTest {
             }
         }
     }
+    @Test
+    fun rejectsAdditionalReservedIpv4RangesAtResolutionTime() {
+        listOf(
+            "192.0.2.10",
+            "192.88.99.1"
+        ).forEach { address ->
+            try {
+                HlsRelayPublicHostPolicy.requirePublicHost(
+                    "cdn.example.test",
+                    listOf(java.net.InetAddress.getByName(address))
+                )
+                fail("Expected reserved address to be rejected: $address")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+
 }
