@@ -165,6 +165,7 @@ class ExoPlayerService : BasePlaybackService() {
     private var hlsRelaySession: HlsRelaySession? = null
     private var hlsRelayController: DlnaAvTransportController? = null
     private var volumeBeforeCasting: Float? = null
+    private var localPlayerWasPlayingBeforeCasting = false
     private var castWifiLock: WifiManager.WifiLock? = null
     private var castCpuWakeLock: PowerManager.WakeLock? = null
 
@@ -2391,7 +2392,9 @@ class ExoPlayerService : BasePlaybackService() {
                 synchronized(this@ExoPlayerService) {
                     val localPlayer = secondaryPlayer ?: player
                     val previousVolume = localPlayer?.volume
+                    localPlayerWasPlayingBeforeCasting = localPlayer?.playWhenReady == true
                     localPlayer?.volume = 0f
+                    localPlayer?.pause()
                     volumeBeforeCasting = previousVolume
                     hlsRelaySession = relay
                     hlsRelayController = controller
@@ -2516,6 +2519,10 @@ class ExoPlayerService : BasePlaybackService() {
             (secondaryPlayer ?: player)?.volume = previousVolume
         }
         volumeBeforeCasting = null
+        if (localPlayerWasPlayingBeforeCasting) {
+            (secondaryPlayer ?: player)?.play()
+        }
+        localPlayerWasPlayingBeforeCasting = false
     }
 
     fun stop() {
@@ -2623,6 +2630,9 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     fun stop(isInPIPMode: Boolean) {
+        // The TV owns playback while casting. Do not switch the local player to
+        // background audio or pause it as the Activity moves to the background.
+        if (isCasting()) return
         player?.let { player ->
             val isInteractive = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
             if ((!isInPIPMode && isInteractive && prefs().getBoolean(C.PLAYER_BACKGROUND_AUDIO, true))
