@@ -25,6 +25,16 @@ internal object HlsRelayPublicHostPolicy {
         }
 
         val addresses = InetAddress.getAllByName(host)
+        requirePublicHost(host, addresses.toList())
+    }
+
+    fun requirePublicHost(hostname: String, addresses: List<InetAddress>) {
+        val host = hostname.trim().removePrefix("[").removeSuffix("]").trimEnd('.').lowercase()
+        require(host.isNotBlank() && host != "localhost" &&
+            !host.endsWith(".localhost") && !host.endsWith(".local") &&
+            !host.endsWith(".internal")) {
+            "Local hostnames cannot be relayed"
+        }
         require(addresses.isNotEmpty() && addresses.all(::isPublicAddress)) {
             "Relay target resolves to a non-public address"
         }
