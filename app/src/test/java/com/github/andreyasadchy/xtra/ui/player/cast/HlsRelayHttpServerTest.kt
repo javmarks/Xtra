@@ -388,6 +388,51 @@ class HlsRelayHttpServerTest {
     }
 
     @Test
+    fun closeFailureDoesNotEscapeWhenPlaylistReadFails() {
+        val registry = HlsRelayResourceRegistry()
+        val resourceId = registry.register(URI("https://cdn.example.test/live/index.m3u8"))
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    -1,
+                    emptyMap(),
+                    object : ByteArrayInputStream(byteArrayOf()) {
+                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                            throw java.io.IOException("simulated read failure")
+                        }
+
+                        override fun close() {
+                            throw IllegalStateException("simulated close failure")
+                        }
+                    }
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(502, connection.responseCode)
+                assertEquals(
+                    "Unable to process upstream response",
+                    connection.errorStream.bufferedReader().readText()
+                )
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+    @Test
     fun forwardsOnlyExplicitlySafeResponseHeaders() {
         val registry = HlsRelayResourceRegistry()
         val segmentUri = URI("https://cdn.example.test/live/segment.ts")
