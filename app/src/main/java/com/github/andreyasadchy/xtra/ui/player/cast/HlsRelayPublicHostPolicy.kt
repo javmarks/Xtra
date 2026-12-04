@@ -79,8 +79,7 @@ internal object HlsRelayPublicHostPolicy {
             // IETF protocol assignments (2001::/23) and 6to4 (2002::/16)
             // can represent non-public or special-purpose destinations.
             if (first == 0x20 && second == 0x01 &&
-                (bytes[2].toInt() and 0xff) == 0x00 &&
-                ((bytes[3].toInt() and 0xff) and 0xfe) == 0x00
+                (bytes[2].toInt() and 0xff) <= 0x01
             ) return false
             if (first == 0x20 && second == 0x02) return false
         }
