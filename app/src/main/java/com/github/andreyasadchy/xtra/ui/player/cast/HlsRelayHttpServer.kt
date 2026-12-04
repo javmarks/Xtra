@@ -21,7 +21,7 @@ internal class HlsRelayHttpServer(
     private val sessionToken: String = createSessionToken()
 ) : NanoHTTPD("0.0.0.0", 0) {
 
-    interface UpstreamFetcher {
+    fun interface UpstreamFetcher {
         /** Must apply Xtra's selected proxy/authentication policy and enforce public-host policy. */
         @Throws(IOException::class)
         fun fetch(uri: URI, requestHeaders: Map<String, String>): UpstreamResponse
