@@ -144,7 +144,7 @@ internal class HlsRelayHttpServer(
         headers.forEach { (name, value) ->
             if (name.lowercase() in allowed &&
                 value.length <= MAX_RESPONSE_HEADER_LENGTH &&
-                !value.contains('\\r') && !value.contains('\\n')
+                !value.contains('\r') && !value.contains('\n')
             ) {
                 response.addHeader(name, value)
             }
