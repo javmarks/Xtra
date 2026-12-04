@@ -87,6 +87,54 @@ class HlsRelayHttpServerTest {
             server.closeRelay()
         }
     }
+
+    @Test
+    fun rewritesRelativeReferencesAgainstFinalRedirectedPlaylistUrl() {
+        val registry = HlsRelayResourceRegistry()
+        val originalUri = URI("https://origin.example/live/index.m3u8")
+        val finalUri = URI("https://cdn.example/redirected/master.m3u8?token=private")
+        val resourceId = registry.register(originalUri)
+        val playlist = "#EXTM3U\\nsegment.ts\\n".toByteArray()
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { requestedUri, _ ->
+                assertEquals(originalUri, requestedUri)
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    playlist.size.toLong(),
+                    emptyMap(),
+                    ByteArrayInputStream(playlist),
+                    effectiveUri = finalUri
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(200, connection.responseCode)
+                connection.inputStream.bufferedReader().readText()
+            } finally {
+                connection.disconnect()
+            }
+            val registered = registry.resolve(
+                Regex("/([0-9a-f]{32})$").find(
+                    URL(server.resourceUrl(resourceId)).toString()
+                )!!.groupValues[1]
+            )
+            assertEquals(originalUri, registered)
+            assertEquals(2, registry.size)
+            assertTrue(registry.resolveAllForTest().contains(finalUri.resolve("segment.ts")))
+        } finally {
+            server.closeRelay()
+        }
+    }
+
     @Test
     fun preservesErrorBodyForPlaylistResponses() {
         val registry = HlsRelayResourceRegistry()
