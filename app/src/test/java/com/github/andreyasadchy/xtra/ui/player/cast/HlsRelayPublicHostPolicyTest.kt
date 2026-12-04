@@ -1,0 +1,42 @@
+package com.github.andreyasadchy.xtra.ui.player.cast
+
+import java.net.URI
+import org.junit.Assert.fail
+import org.junit.Test
+
+class HlsRelayPublicHostPolicyTest {
+
+    @Test
+    fun rejectsLoopbackPrivateAndLocalHostnames() {
+        listOf(
+            "http://127.0.0.1/segment.ts",
+            "http://10.0.0.8/segment.ts",
+            "http://192.168.1.20/segment.ts",
+            "http://localhost/segment.ts",
+            "http://router.local/segment.ts"
+        ).forEach { value ->
+            try {
+                HlsRelayPublicHostPolicy.requirePublicHttpTarget(URI(value))
+                fail("Expected local target to be rejected: $value")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+
+    @Test
+    fun rejectsEmbeddedCredentialsAndNonHttpSchemes() {
+        listOf(
+            "https://user:password@example.com/segment.ts",
+            "file:///etc/passwd",
+            "ftp://example.com/segment.ts"
+        ).forEach { value ->
+            try {
+                HlsRelayPublicHostPolicy.requirePublicHttpTarget(URI(value))
+                fail("Expected invalid target to be rejected: $value")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+}
