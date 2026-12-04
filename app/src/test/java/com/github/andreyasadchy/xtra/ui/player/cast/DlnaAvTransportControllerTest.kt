@@ -70,4 +70,34 @@ class DlnaAvTransportControllerTest {
         assertFalse(controller.setUriAndPlay(media))
         assertEquals(1, requests)
     }
+
+    @Test
+    fun queriesRendererTransportStateAndPosition() {
+        val endpoint = URI("http://192.168.1.30:1400/control")
+        val device = DlnaDeviceDescriptionFetcher.Device(
+            "TV", "uuid:test", URI("http://192.168.1.30:1400/description.xml"), endpoint
+        )
+        val actions = mutableListOf<String>()
+        val controller = DlnaAvTransportController(device, URI("http://192.168.1.20:4321")) { _, headers, _ ->
+            val action = headers["SOAPAction"].orEmpty()
+            actions += action
+            val xml = if (action.contains("GetTransportInfo")) {
+                """<root><CurrentTransportState>PLAYING</CurrentTransportState></root>"""
+            } else {
+                """<root><TrackDuration>00:10:00</TrackDuration><RelTime>00:01:23</RelTime></root>"""
+            }
+            DlnaLanHttpClient.Response(200, emptyMap(), xml.toByteArray())
+        }
+
+        assertEquals("PLAYING", controller.getTransportState())
+        assertEquals(DlnaPlaybackPosition(83_000L, 600_000L), controller.getPositionInfo())
+        assertEquals(
+            listOf(
+                "\\"urn:schemas-upnp-org:service:AVTransport:1#GetTransportInfo\\"",
+                "\\"urn:schemas-upnp-org:service:AVTransport:1#GetPositionInfo\\""
+            ),
+            actions
+        )
+    }
+
 }
