@@ -11,6 +11,7 @@ import java.net.URISyntaxException
  */
 internal object HlsRelayPlaylistRewriter {
     private val uriAttribute = Regex("""(?i)(\bURI\s*=\s*")([^"]*)(")""")
+    private val nonLineBreak = Regex("""[^\r\n]+""")
 
     /**
      * @param playlist HLS playlist text as received from the upstream server.
@@ -19,7 +20,7 @@ internal object HlsRelayPlaylistRewriter {
      *
      * URI attributes in tags (KEY, SESSION-KEY, MAP, MEDIA, I-FRAME-STREAM-INF,
      * PART, PRELOAD-HINT, RENDITION-REPORT, etc.) and ordinary resource lines
-     * are rewritten. Other tag text and line ordering are preserved.
+     * are rewritten. Other tag text, whitespace and line endings are preserved.
      */
     fun rewrite(
         playlist: String,
@@ -32,17 +33,20 @@ internal object HlsRelayPlaylistRewriter {
             "Playlist URL must use HTTP or HTTPS"
         }
 
-        return playlist.lineSequence().joinToString("\n") { line ->
-            if (line.isBlank()) {
-                line
-            } else if (line.startsWith("#")) {
-                uriAttribute.replace(line) { match ->
-                    val original = match.groupValues[2]
+        return nonLineBreak.replace(playlist) { match ->
+            val line = match.value
+            if (line.startsWith("#")) {
+                uriAttribute.replace(line) { attribute ->
+                    val original = attribute.groupValues[2]
                     val rewritten = rewriteReference(baseUri, original, localUrlForRemote)
-                    match.groupValues[1] + rewritten + match.groupValues[3]
+                    attribute.groupValues[1] + rewritten + attribute.groupValues[3]
                 }
             } else {
-                rewriteReference(baseUri, line.trim(), localUrlForRemote)
+                val leadingWhitespace = line.takeWhile { it.isWhitespace() }
+                val trailingWhitespace = line.takeLastWhile { it.isWhitespace() }
+                val end = line.length - trailingWhitespace.length
+                val reference = line.substring(leadingWhitespace.length, end)
+                leadingWhitespace + rewriteReference(baseUri, reference, localUrlForRemote) + trailingWhitespace
             }
         }
     }
