@@ -75,7 +75,14 @@ internal object HlsRelayPublicHostPolicy {
             if (first == 0x20 && second == 0x01 &&
                 (bytes[2].toInt() and 0xff) == 0x0d &&
                 (bytes[3].toInt() and 0xff) == 0xb8
+            ) return false // documentation 2001:db8::/32
+            // IETF protocol assignments (2001::/23) and 6to4 (2002::/16)
+            // can represent non-public or special-purpose destinations.
+            if (first == 0x20 && second == 0x01 &&
+                (bytes[2].toInt() and 0xff) == 0x00 &&
+                ((bytes[3].toInt() and 0xff) and 0xfe) == 0x00
             ) return false
+            if (first == 0x20 && second == 0x02) return false
         }
         return true
     }
