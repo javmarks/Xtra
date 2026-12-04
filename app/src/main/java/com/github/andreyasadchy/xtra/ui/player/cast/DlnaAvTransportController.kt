@@ -11,7 +11,11 @@ import java.net.URI
  */
 internal class DlnaAvTransportController(
     private val device: DlnaDeviceDescriptionFetcher.Device,
-    private val relayBaseUrl: java.net.URI
+    private val relayBaseUrl: java.net.URI,
+    private val openConnection: (URI) -> HttpURLConnection = { uri ->
+        uri.toURL().openConnection() as? HttpURLConnection
+            ?: throw IllegalArgumentException("Renderer endpoint is not HTTP")
+    }
 ) {
 
     fun setUriAndPlay(mediaUrl: String, title: String = "Xtra stream"): Boolean {
@@ -51,7 +55,7 @@ internal class DlnaAvTransportController(
 
     private fun send(endpoint: URI, action: String, body: String): Boolean {
         val connection = try {
-            (endpoint.toURL().openConnection() as? HttpURLConnection) ?: return false
+            openConnection(endpoint)
         } catch (_: Exception) {
             return false
         }
