@@ -139,7 +139,7 @@ class HlsRelayHttpServerTest {
                     "application/vnd.apple.mpegurl",
                     -1,
                     emptyMap(),
-                    object : ByteArrayInputStream("#EXTM3U\\nsegment.ts\\n".toByteArray()) {
+                    object : ByteArrayInputStream("#EXTM3U\nsegment.ts\n".toByteArray()) {
                         override fun close() {
                             bodyClosed = true
                             super.close()
