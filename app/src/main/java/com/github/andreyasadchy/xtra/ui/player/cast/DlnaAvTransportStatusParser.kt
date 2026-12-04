@@ -29,22 +29,24 @@ internal object DlnaAvTransportStatusParser {
         return DlnaPlaybackPosition(position, duration)
     }
 
-    private fun parse(xml: ByteArray) = try {
+    private fun parse(xml: ByteArray): org.w3c.dom.Document? {
         if (xml.isEmpty() || xml.size > MAX_RESPONSE_BYTES) return null
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            isXIncludeAware = false
-            isExpandEntityReferences = false
-            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+        return try {
+            val factory = DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true
+                isXIncludeAware = false
+                isExpandEntityReferences = false
+                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                setFeature("http://xml.org/sax/features/external-general-entities", false)
+                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+                setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+                setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+            }
+            factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
+        } catch (_: Exception) {
+            null
         }
-        factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
-    } catch (_: Exception) {
-        null
     }
 
     private fun parseTime(value: String): Long? {
@@ -56,7 +58,7 @@ internal object DlnaAvTransportStatusParser {
         if (minutes > 59 || seconds > 59) return null
         return try {
             Math.addExact(
-                Math.multiplyExact(Math.addExact(Math.multiplyExact(hours, 60L), minutes) * 60L + seconds, 1000L),
+                Math.multiplyExact(Math.addExact(Math.multiplyExact(Math.addExact(Math.multiplyExact(hours, 60L), minutes), 0L) * 60L, seconds), 1000L),
                 fraction
             )
         } catch (_: ArithmeticException) {
