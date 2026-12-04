@@ -2,6 +2,7 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 
 import java.io.ByteArrayInputStream
 import java.net.URI
+import org.junit.Assert.assertArrayEquals
 import org.junit.Test
 
 class DlnaLanHttpClientTest {
@@ -72,7 +73,7 @@ class DlnaLanHttpClientTest {
     fun readsChunkedBodyWithValidTrailer() {
         val body = "4\\r\\ntest\\r\\n0\\r\\nX-Checksum: ok\\r\\n\\r\\n".toByteArray()
         val result = DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
-        assert(result.contentEquals("test".toByteArray()))
+        assertArrayEquals("test".toByteArray(), result)
     }
 
     @Test(expected = IllegalStateException::class)
