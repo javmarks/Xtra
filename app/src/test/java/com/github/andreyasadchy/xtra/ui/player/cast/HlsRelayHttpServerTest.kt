@@ -208,4 +208,49 @@ class HlsRelayHttpServerTest {
     }
 
 
+
+    @Test
+    fun closesStreamedSegmentBodyWhenRendererClosesResponse() {
+        val registry = HlsRelayResourceRegistry()
+        val segmentUri = URI("https://cdn.example.test/live/segment.ts")
+        val payload = "segment payload".toByteArray()
+        var bodyClosed = false
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "video/mp2t",
+                    payload.size.toLong(),
+                    emptyMap(),
+                    object : ByteArrayInputStream(payload) {
+                        override fun close() {
+                            bodyClosed = true
+                            super.close()
+                        }
+                    }
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+        val segmentId = registry.register(segmentUri)
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(segmentId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(200, connection.responseCode)
+                assertEquals("segment payload", connection.inputStream.bufferedReader().readText())
+                assertTrue("Renderer response close must release streamed upstream body", bodyClosed)
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+
 }
