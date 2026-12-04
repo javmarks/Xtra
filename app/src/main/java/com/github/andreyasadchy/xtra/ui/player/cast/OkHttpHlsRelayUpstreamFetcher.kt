@@ -39,7 +39,8 @@ internal class OkHttpHlsRelayUpstreamFetcher(
         // reject proxied routes rather than silently bypassing or weakening Xtra's route.
         try {
             val selected = sourceClient.proxySelector.select(uri)
-            if (sourceClient.proxy != null && sourceClient.proxy != Proxy.NO_PROXY ||
+            if (selected.isEmpty() ||
+                (sourceClient.proxy != null && sourceClient.proxy != Proxy.NO_PROXY) ||
                 selected.any { it != Proxy.NO_PROXY }
             ) {
                 throw IOException("HLS relay currently requires a direct network route")
