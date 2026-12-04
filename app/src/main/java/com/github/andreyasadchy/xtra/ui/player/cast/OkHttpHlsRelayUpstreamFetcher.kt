@@ -2,6 +2,7 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 
 import okhttp3.Call
 import okhttp3.Request
+import okhttp3.OkHttpClient
 import java.io.IOException
 import java.net.URI
 
@@ -12,9 +13,19 @@ import java.net.URI
  * selected for this playback session. Do not pass Xtra's BODY-logging client in debug builds.
  */
 internal class OkHttpHlsRelayUpstreamFetcher(
-    private val callFactory: Call.Factory,
+    callFactory: Call.Factory,
     private val userAgent: String? = null
 ) : HlsRelayHttpServer.UpstreamFetcher {
+
+    // Clone the selected OkHttp client so its proxy, authentication, timeouts, and
+    // connection settings remain intact while validated DNS answers are pinned.
+    // Unknown Call.Factory implementations fail closed until they provide equivalent
+    // connection-time DNS validation.
+    private val safeCallFactory: Call.Factory = (callFactory as? OkHttpClient)
+        ?.newBuilder()
+        ?.dns(HlsRelayPublicHostDns())
+        ?.build()
+        ?: throw IllegalArgumentException("Relay requires an OkHttpClient with enforceable DNS policy")
 
     @Throws(IOException::class)
     override fun fetch(
@@ -42,7 +53,7 @@ internal class OkHttpHlsRelayUpstreamFetcher(
             .get()
             .build()
 
-        val response = callFactory.newCall(request).execute()
+        val response = safeCallFactory.newCall(request).execute()
         val body = response.body
         if (body == null) {
             response.close()
