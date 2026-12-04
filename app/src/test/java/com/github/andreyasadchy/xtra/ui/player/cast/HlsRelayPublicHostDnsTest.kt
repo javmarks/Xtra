@@ -31,6 +31,23 @@ class HlsRelayPublicHostDnsTest {
         }
     }
 
+
+    @Test
+    fun rejectsSpecialPurposeIpv6Addresses() {
+        listOf(
+            "2001:0:1::1",       // IETF protocol assignments
+            "2002:0808:0808::1"  // 6to4 can embed an IPv4 destination
+        ).forEach { value ->
+            val address = InetAddress.getByName(value)
+            try {
+                HlsRelayPublicHostPolicy.requirePublicHost("example.com", listOf(address))
+                fail("Expected special-purpose IPv6 address to be rejected: $value")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+
     @Test
     fun rejectsLocalHostnameEvenWhenResolverReturnsPublicAddress() {
         val dns = HlsRelayPublicHostDns(Dns {
