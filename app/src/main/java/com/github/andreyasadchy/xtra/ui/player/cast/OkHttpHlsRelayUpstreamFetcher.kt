@@ -6,6 +6,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import java.io.IOException
 import java.net.URI
+import java.net.Proxy
 
 /**
  * Executes registered HLS resource requests with an injected OkHttp Call.Factory.
@@ -34,6 +35,9 @@ internal class OkHttpHlsRelayUpstreamFetcher(
     private val safeCallFactory: Call.Factory = sourceClient.newBuilder().apply {
         interceptors().removeAll { it is HttpLoggingInterceptor }
         networkInterceptors().removeAll { it is HttpLoggingInterceptor }
+        // Pin the relay's cloned client to direct sockets after the source route has
+        // been checked; do not let a mutable system ProxySelector change it later.
+        proxy(Proxy.NO_PROXY)
         dns(HlsRelayPublicHostDns())
     }.build()
 
