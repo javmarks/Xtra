@@ -78,7 +78,7 @@ class DlnaLanHttpClientTest {
 
     @Test(expected = IllegalStateException::class)
     fun rejectsMalformedChunkTrailer() {
-        val body = "1\na\r\n0\r\nNot-A-Header\r\n\r\n".toByteArray()
+        val body = "1\r\na\r\n0\r\nNot-A-Header\r\n\r\n".toByteArray()
         DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
     }
 
