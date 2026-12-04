@@ -467,7 +467,9 @@ class ExoPlayerFragment : PlayerFragment() {
         }
     }
 
-    override fun getCurrentPosition() = playbackService?.player?.currentPosition
+    override fun getCurrentPosition() = if (playbackService?.isCasting() == true) {
+        latestCastingStatus?.position?.positionMs ?: playbackService?.player?.currentPosition
+    } else playbackService?.player?.currentPosition
 
     override fun getCurrentSpeed() = playbackService?.player?.playbackParameters?.speed
 
