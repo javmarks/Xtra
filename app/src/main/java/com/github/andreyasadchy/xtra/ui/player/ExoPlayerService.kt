@@ -2395,6 +2395,9 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     @Synchronized
+    fun isCasting(): Boolean = hlsRelaySession != null
+
+    @Synchronized
     private fun closeCastingSession() {
         hlsRelayController = null
         hlsRelaySession?.close()
