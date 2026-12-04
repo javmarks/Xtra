@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
 import java.net.InetSocketAddress
