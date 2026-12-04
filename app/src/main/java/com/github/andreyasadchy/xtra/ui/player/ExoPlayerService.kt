@@ -2341,9 +2341,8 @@ class ExoPlayerService : BasePlaybackService() {
      * Must be called from Dispatchers.IO; renderer control and upstream requests are blocking.
      * Only ordinary OkHttp playback without Xtra proxy routes is supported at this stage.
      */
-    @Synchronized
-    internal fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
-        closeCastingSession()
+    internal suspend fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
+        withContext(Dispatchers.Main) { closeCastingSession() }
         val sourceUrl = playlistUrl?.takeIf { it.isNotBlank() } ?: return false
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
         val route = HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
@@ -2376,11 +2375,15 @@ class ExoPlayerService : BasePlaybackService() {
                 relay.close()
                 return false
             }
-            hlsRelaySession = relay
-            hlsRelayController = controller
-            val localPlayer = secondaryPlayer ?: player
-            volumeBeforeCasting = localPlayer?.volume
-            localPlayer?.volume = 0f
+            withContext(Dispatchers.Main) {
+                synchronized(this@ExoPlayerService) {
+                    hlsRelaySession = relay
+                    hlsRelayController = controller
+                    val localPlayer = secondaryPlayer ?: player
+                    volumeBeforeCasting = localPlayer?.volume
+                    localPlayer?.volume = 0f
+                }
+            }
             return true
         } catch (error: Exception) {
             relay.close()
@@ -2388,13 +2391,10 @@ class ExoPlayerService : BasePlaybackService() {
         }
     }
 
-    @Synchronized
-    fun stopCasting(): Boolean {
-        val stopped = try {
-            hlsRelayController?.stop() ?: false
-        } finally {
-            closeCastingSession()
-        }
+    internal suspend fun stopCasting(): Boolean {
+        val controller = synchronized(this) { hlsRelayController }
+        val stopped = controller?.stop() ?: false
+        withContext(Dispatchers.Main) { closeCastingSession() }
         return stopped
     }
 
