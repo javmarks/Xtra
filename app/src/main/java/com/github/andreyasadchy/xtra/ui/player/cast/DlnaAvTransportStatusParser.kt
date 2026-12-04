@@ -58,7 +58,7 @@ internal object DlnaAvTransportStatusParser {
         if (minutes > 59 || seconds > 59) return null
         return try {
             Math.addExact(
-                Math.multiplyExact(Math.addExact(Math.multiplyExact(Math.addExact(Math.multiplyExact(hours, 60L), minutes), 0L) * 60L, seconds), 1000L),
+                Math.multiplyExact(Math.addExact(Math.addExact(Math.multiplyExact(hours, 3600L), Math.multiplyExact(minutes, 60L)), seconds), 1000L),
                 fraction
             )
         } catch (_: ArithmeticException) {
