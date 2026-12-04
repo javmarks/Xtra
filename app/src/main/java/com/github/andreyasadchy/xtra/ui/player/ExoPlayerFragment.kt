@@ -477,7 +477,11 @@ class ExoPlayerFragment : PlayerFragment() {
         return playbackService?.getCurrentVolume()
     }
 
-    override fun getTotalDuration() = (playbackService?.player?.currentManifest as? HlsManifest)?.mediaPlaylist?.durationUs?.div(1000)
+    override fun getTotalDuration(): Long? = if (playbackService?.isCasting() == true) {
+        latestCastingStatus?.position?.durationMs
+    } else {
+        (playbackService?.player?.currentManifest as? HlsManifest)?.mediaPlaylist?.durationUs?.div(1000)
+    }
 
     override fun playPause() {
         val service = playbackService ?: return
