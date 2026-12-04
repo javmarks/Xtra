@@ -1,7 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
 import java.io.ByteArrayInputStream
-import java.net.InetAddress
 import java.net.URI
 import javax.xml.XMLConstants
 import javax.xml.parsers.SAXParserFactory
@@ -158,16 +157,6 @@ internal object DlnaDeviceDescriptionFetcher {
         return resolved
     }
 
-    private fun isPrivateNumericIpv4(host: String): Boolean {
-        if (!host.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) return false
-        val address = try { InetAddress.getByName(host) } catch (_: Exception) { return false }
-        return address is Inet4Address &&
-            address.isSiteLocalAddress &&
-            !address.isLoopbackAddress &&
-            !address.isLinkLocalAddress &&
-            !address.isAnyLocalAddress &&
-            address.hostAddress == host
-    }
 
     private const val AV_TRANSPORT_SERVICE =
         "urn:schemas-upnp-org:service:AVTransport:1"
