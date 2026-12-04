@@ -22,7 +22,14 @@ internal object DlnaDeviceDescriptionFetcher {
         val avTransportControlUrl: URI?
     )
 
-    fun fetch(response: DlnaSsdp.Response): Device? {
+    fun fetch(
+        response: DlnaSsdp.Response,
+        connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+        readTimeoutMs: Int = READ_TIMEOUT_MS
+    ): Device? {
+        if (connectTimeoutMs !in 1..MAX_FETCH_TIMEOUT_MS ||
+            readTimeoutMs !in 1..MAX_FETCH_TIMEOUT_MS
+        ) return null
         val descriptionUrl = response.location
         val host = descriptionUrl.host ?: return null
         if (!isPrivateNumericIpv4(host)) return null
@@ -36,8 +43,8 @@ internal object DlnaDeviceDescriptionFetcher {
         return try {
             connection.instanceFollowRedirects = false
             connection.requestMethod = "GET"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
+            connection.connectTimeout = connectTimeoutMs
+            connection.readTimeout = readTimeoutMs
             connection.setRequestProperty("Accept", "text/xml, application/xml")
             connection.connect()
 
@@ -199,5 +206,6 @@ internal object DlnaDeviceDescriptionFetcher {
     private const val CONNECT_TIMEOUT_MS = 2_000
     private const val READ_TIMEOUT_MS = 2_000
     private const val MAX_DESCRIPTION_BYTES = 512 * 1024
+    private const val MAX_FETCH_TIMEOUT_MS = 5_000
     private const val MAX_FIELD_LENGTH = 2048
 }
