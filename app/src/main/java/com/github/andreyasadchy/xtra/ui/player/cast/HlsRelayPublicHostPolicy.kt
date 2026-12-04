@@ -25,6 +25,14 @@ internal object HlsRelayPublicHostPolicy {
             !host.endsWith(".local") && !host.endsWith(".internal")) {
             "Local hostnames cannot be relayed"
         }
+        // Reject numeric IP literals immediately as well as at connection-time DNS.
+        // Domain names remain validated against the exact DNS answer used by OkHttp.
+        if (host.matches(Regex("[0-9.]+")) || host.contains(":")) {
+            val address = try { InetAddress.getByName(host) } catch (_: Exception) {
+                throw IllegalArgumentException("Invalid IP address")
+            }
+            require(isPublicAddress(address)) { "Relay target must use a public IP address" }
+        }
 
         // The connection-time DNS resolver validates all returned addresses.
     }
