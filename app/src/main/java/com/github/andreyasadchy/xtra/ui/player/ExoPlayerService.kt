@@ -17,6 +17,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.net.http.HttpEngine
 import android.net.http.ProxyOptions
 import android.os.Binder
@@ -164,6 +165,7 @@ class ExoPlayerService : BasePlaybackService() {
     private var hlsRelaySession: HlsRelaySession? = null
     private var hlsRelayController: DlnaAvTransportController? = null
     private var volumeBeforeCasting: Float? = null
+    private var castWifiLock: WifiManager.WifiLock? = null
 
     private var backupQualities: List<String>? = null
     private var updateQualities = false
@@ -2391,6 +2393,7 @@ class ExoPlayerService : BasePlaybackService() {
                     volumeBeforeCasting = previousVolume
                     hlsRelaySession = relay
                     hlsRelayController = controller
+                    acquireCastWifiLock()
                 }
             }
             return true
@@ -2407,6 +2410,34 @@ class ExoPlayerService : BasePlaybackService() {
         return stopped
     }
 
+    @Suppress("DEPRECATION")
+    private fun acquireCastWifiLock() {
+        if (castWifiLock?.isHeld == true) return
+        val wifiManager = getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager ?: return
+        val lock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL, "Xtra:DLNACast")
+        lock.setReferenceCounted(false)
+        try {
+            lock.acquire()
+            castWifiLock = lock
+        } catch (_: SecurityException) {
+            // Casting can still work while the system keeps Wi-Fi awake by default.
+            // Do not fail an otherwise successful renderer connection for this hint.
+        }
+    }
+
+    private fun releaseCastWifiLock() {
+        castWifiLock?.let { lock ->
+            if (lock.isHeld) {
+                try {
+                    lock.release()
+                } catch (_: RuntimeException) {
+                    // The lock may already have been released by the system.
+                }
+            }
+        }
+        castWifiLock = null
+    }
+
     @Synchronized
     fun isCasting(): Boolean = hlsRelaySession != null
 
@@ -2415,6 +2446,7 @@ class ExoPlayerService : BasePlaybackService() {
         hlsRelayController = null
         hlsRelaySession?.close()
         hlsRelaySession = null
+        releaseCastWifiLock()
         volumeBeforeCasting?.let { previousVolume ->
             (secondaryPlayer ?: player)?.volume = previousVolume
         }
