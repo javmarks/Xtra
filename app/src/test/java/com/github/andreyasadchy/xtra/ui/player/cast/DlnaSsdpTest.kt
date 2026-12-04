@@ -87,14 +87,25 @@ class DlnaSsdpTest {
     }
 
     @Test
-    fun rejectsDuplicateSsdpHeaders() {
+    fun rejectsMalformedAndControlCharacterHeaders() {
         val prefix =
             "HTTP/1.1 200 OK\\r\\n" +
                 "LOCATION: http://192.168.1.40/device.xml\\r\\n" +
                 "ST: ${DlnaSsdp.SEARCH_TARGET}\\r\\n" +
                 "USN: uuid:renderer\\r\\n"
-        assertNull(DlnaSsdp.parseResponse(prefix + "LOCATION: http://192.168.1.41/device.xml\\r\\n\\r\\n"))
-        assertNull(DlnaSsdp.parseResponse(prefix + "ST: ${DlnaSsdp.SEARCH_TARGET}\\r\\n\\r\\n"))
+        assertNull(DlnaSsdp.parseResponse(prefix + "Invalid Header: value\\r\\n\\r\\n"))
+        assertNull(DlnaSsdp.parseResponse(prefix + "X-Test: bad" + 1.toChar() + "value\\r\\n\\r\\n"))
+    }
+
+    @Test
+    fun rejectsDuplicateSsdpHeaders() {
+        val prefix =
+            "HTTP/1.1 200 OK\r\n" +
+                "LOCATION: http://192.168.1.40/device.xml\r\n" +
+                "ST: ${DlnaSsdp.SEARCH_TARGET}\r\n" +
+                "USN: uuid:renderer\r\n"
+        assertNull(DlnaSsdp.parseResponse(prefix + "LOCATION: http://192.168.1.41/device.xml\r\n\r\n"))
+        assertNull(DlnaSsdp.parseResponse(prefix + "ST: ${DlnaSsdp.SEARCH_TARGET}\r\n\r\n"))
     }
 
 }
