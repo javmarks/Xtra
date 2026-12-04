@@ -94,7 +94,7 @@ class HlsRelayHttpServerTest {
         val originalUri = URI("https://origin.example/live/index.m3u8")
         val finalUri = URI("https://cdn.example/redirected/master.m3u8?token=private")
         val resourceId = registry.register(originalUri)
-        val playlist = "#EXTM3U\\nsegment.ts\\n".toByteArray()
+        val playlist = "#EXTM3U\nsegment.ts\n".toByteArray()
         lateinit var server: HlsRelayHttpServer
         server = HlsRelayHttpServer(
             registry,
@@ -521,6 +521,7 @@ class HlsRelayHttpServerTest {
             server.closeRelay()
         }
     }
+
     @Test
     fun playlistReaderMakesProgressWhenInputStreamReturnsZero() {
         val registry = HlsRelayResourceRegistry()
