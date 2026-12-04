@@ -40,8 +40,11 @@ internal object DlnaAvTransportStatusParser {
                 setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
                 setFeature("http://xml.org/sax/features/external-general-entities", false)
                 setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-                setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+                // Android XML providers vary in support for JAXP access attributes.
+                // Entity expansion and external entity features above remain disabled
+                // even when these optional attributes are unavailable.
+                runCatching { setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "") }
+                runCatching { setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "") }
             }
             factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
         } catch (_: Exception) {
