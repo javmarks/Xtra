@@ -64,33 +64,33 @@ class DlnaLanHttpClientTest {
             "192.168.1.40",
             80,
             "POST",
-            mapOf("SOAPAction" to "\"urn:test\"\u0000"),
+            mapOf("SOAPAction" to "\\"urn:test\\"\\u0000"),
             4
         )
     }
 
     @Test
     fun readsChunkedBodyWithValidTrailer() {
-        val body = "4\r\ntest\r\n0\r\nX-Checksum: ok\r\n\r\n".toByteArray()
+        val body = "4\\r\\ntest\\r\\n0\\r\\nX-Checksum: ok\\r\\n\\r\\n".toByteArray()
         val result = DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
         assertArrayEquals("test".toByteArray(), result)
     }
 
     @Test(expected = IllegalStateException::class)
     fun rejectsMalformedChunkTrailer() {
-        val body = "1\r\na\r\n0\r\nNot-A-Header\r\n\r\n".toByteArray()
+        val body = "1\\r\\na\\r\\n0\\r\\nNot-A-Header\\r\\n\\r\\n".toByteArray()
         DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
     }
 
     @Test(expected = IllegalStateException::class)
     fun rejectsFramingHeaderInChunkTrailer() {
-        val body = "1\na\r\n0\r\nContent-Length: 0\r\n\r\n".toByteArray()
+        val body = "1\\r\\na\\r\\n0\\r\\nContent-Length: 0\\r\\n\\r\\n".toByteArray()
         DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
     }
 
     @Test(expected = IllegalStateException::class)
     fun rejectsDuplicateChunkTrailers() {
-        val body = "1\na\r\n0\r\nX-Test: one\r\nX-Test: two\r\n\r\n".toByteArray()
+        val body = "1\\r\\na\\r\\n0\\r\\nX-Test: one\\r\\nX-Test: two\\r\\n\\r\\n".toByteArray()
         DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
     }
 
