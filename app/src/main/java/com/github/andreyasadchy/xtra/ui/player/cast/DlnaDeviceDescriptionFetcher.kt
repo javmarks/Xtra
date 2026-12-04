@@ -6,6 +6,7 @@ import javax.xml.XMLConstants
 import javax.xml.parsers.SAXParserFactory
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
+import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
 
 /** Fetches a small UPnP device description with strict LAN-only and time/size limits. */
@@ -47,6 +48,7 @@ internal object DlnaDeviceDescriptionFetcher {
     }
 
     internal fun parse(xml: ByteArray, baseUrl: URI): Device? {
+        if (xml.isEmpty() || xml.size > MAX_DESCRIPTION_BYTES) return null
         var friendlyName: String? = null
         var udn: String? = null
         var avTransportPath: String? = null
@@ -55,6 +57,8 @@ internal object DlnaDeviceDescriptionFetcher {
         var serviceType: String? = null
         var controlPath: String? = null
         var depth = 0
+        var elementCount = 0
+        var totalTextLength = 0L
         var captureTag: String? = null
         var captureDepth = -1
         val captureText = StringBuilder()
@@ -82,6 +86,10 @@ internal object DlnaDeviceDescriptionFetcher {
         reader.contentHandler = object : DefaultHandler() {
             override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes?) {
                 depth++
+                elementCount++
+                if (depth > MAX_XML_DEPTH || elementCount > MAX_XML_ELEMENTS) {
+                    throw SAXException("Device description structure limit exceeded")
+                }
                 val name = localName?.takeIf { it.isNotEmpty() }
                     ?: qName.orEmpty().substringAfter(':')
                 if (name == "service") {
@@ -101,6 +109,10 @@ internal object DlnaDeviceDescriptionFetcher {
             }
 
             override fun characters(ch: CharArray, start: Int, length: Int) {
+                totalTextLength += length
+                if (totalTextLength > MAX_XML_TEXT_CHARS) {
+                    throw SAXException("Device description text limit exceeded")
+                }
                 if (captureTag != null && captureText.length < MAX_FIELD_LENGTH) {
                     val remaining = MAX_FIELD_LENGTH - captureText.length
                     captureText.append(ch, start, minOf(length, remaining))
@@ -164,4 +176,7 @@ internal object DlnaDeviceDescriptionFetcher {
     private const val MAX_DESCRIPTION_BYTES = 512 * 1024
     private const val MAX_FETCH_TIMEOUT_MS = 5_000
     private const val MAX_FIELD_LENGTH = 2048
+    private const val MAX_XML_DEPTH = 64
+    private const val MAX_XML_ELEMENTS = 4096
+    private const val MAX_XML_TEXT_CHARS = 64 * 1024
 }
