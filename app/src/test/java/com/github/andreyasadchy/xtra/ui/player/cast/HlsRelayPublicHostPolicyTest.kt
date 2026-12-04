@@ -10,6 +10,8 @@ class HlsRelayPublicHostPolicyTest {
     fun rejectsLoopbackPrivateAndLocalHostnames() {
         listOf(
             "http://127.0.0.1/segment.ts",
+            "http://[::1]/segment.ts",
+            "http://[fd00::1]/segment.ts",
             "http://10.0.0.8/segment.ts",
             "http://192.168.1.20/segment.ts",
             "http://localhost/segment.ts",
