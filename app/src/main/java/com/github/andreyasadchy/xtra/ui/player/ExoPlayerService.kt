@@ -2348,7 +2348,7 @@ class ExoPlayerService : BasePlaybackService() {
      * Only ordinary OkHttp playback without Xtra proxy routes is supported at this stage.
      */
     internal suspend fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
-        withContext(Dispatchers.Main) { closeCastingSession() }
+        withContext(Dispatchers.Main) { closeCastingSession(resumeLocalPlayback = false) }
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
         val route = HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
             networkLibrary = networkLibrary ?: C.OKHTTP,
