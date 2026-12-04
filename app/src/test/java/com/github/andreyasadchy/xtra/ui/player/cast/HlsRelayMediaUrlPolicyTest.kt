@@ -55,6 +55,18 @@ class HlsRelayMediaUrlPolicyTest {
                 relayBase
             )
         )
+        assertFalse(
+            HlsRelayMediaUrlPolicy.isAllowed(
+                "http://192.168.1.20:49152/short/0123456789abcdef0123456789abcdef",
+                relayBase
+            )
+        )
+        assertFalse(
+            HlsRelayMediaUrlPolicy.isAllowed(
+                "http://192.168.1.20:49152/0123456789ABCDEF0123456789ABCDEF/0123456789abcdef0123456789abcdef",
+                relayBase
+            )
+        )
     }
 
     @Test
