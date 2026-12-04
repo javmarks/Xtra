@@ -76,6 +76,12 @@ internal class OkHttpHlsRelayUpstreamFetcher(
             .build()
 
         val response = safeCallFactory.newCall(request).execute()
+        val effectiveUri = try {
+            URI(response.request.url.toString()).also(HlsRelayPublicHostPolicy::requirePublicHttpTarget)
+        } catch (e: Exception) {
+            response.close()
+            throw IOException("Redirected relay target rejected by host policy", e)
+        }
         val body = response.body
         if (body == null) {
             response.close()
@@ -94,7 +100,7 @@ internal class OkHttpHlsRelayUpstreamFetcher(
             contentLength = body.contentLength(),
             headers = responseHeaders,
             body = body.byteStream(),
-            effectiveUri = URI(response.request.url.toString())
+            effectiveUri = effectiveUri
         )
     }
 }
