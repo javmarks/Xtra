@@ -70,4 +70,31 @@ class HlsRelayPlaylistRewriterTest {
         assertTrue(rewritten.contains("""URI="skd://license/key""""))
         assertTrue(rewritten.contains("/local/2"))
     }
+    @Test
+    fun preservesCrLfTrailingNewlineAndResourceLineWhitespace() {
+        val playlist = "#EXTM3U\r\n  segment.ts?sig=1  \r\n"
+        val rewritten = HlsRelayPlaylistRewriter.rewrite(
+            playlist,
+            "https://cdn.example/live/index.m3u8"
+        ) { uri ->
+            assertEquals("https://cdn.example/live/segment.ts?sig=1", uri.toString())
+            "/relay/segment"
+        }
+
+        assertEquals("#EXTM3U\r\n  /relay/segment  \r\n", rewritten)
+    }
+
+    @Test
+    fun resolvesQueryOnlyReferencesAgainstCurrentPlaylistPath() {
+        val rewritten = HlsRelayPlaylistRewriter.rewrite(
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI=\"?audio=1\"",
+            "https://cdn.example/live/audio.m3u8?old=1"
+        ) { uri ->
+            assertEquals("https://cdn.example/live/audio.m3u8?audio=1", uri.toString())
+            "/relay/audio"
+        }
+
+        assertTrue(rewritten.contains("""URI="/relay/audio""""))
+    }
+
 }
