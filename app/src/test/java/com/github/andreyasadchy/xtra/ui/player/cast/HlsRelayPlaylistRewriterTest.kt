@@ -109,4 +109,21 @@ class HlsRelayPlaylistRewriterTest {
         assertTrue(rewritten.contains("""URI="/relay/audio""""))
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsMalformedResourceUriInsteadOfLeavingItForRenderer() {
+        HlsRelayPlaylistRewriter.rewrite(
+            "#EXTM3U\\nsegments/bad uri.ts\\n",
+            "https://cdn.example/live/index.m3u8"
+        ) { "/relay/resource" }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsMalformedUriAttributeInsteadOfLeavingItForRenderer() {
+        HlsRelayPlaylistRewriter.rewrite(
+            "#EXTM3U\\n#EXT-X-KEY:METHOD=AES-128,URI=\"bad key.bin\"\\n",
+            "https://cdn.example/live/index.m3u8"
+        ) { "/relay/key" }
+    }
+
 }
