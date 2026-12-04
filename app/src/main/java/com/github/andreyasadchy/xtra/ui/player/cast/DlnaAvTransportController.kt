@@ -10,15 +10,15 @@ import java.net.URI
  * All requests are limited to the renderer's validated LAN control endpoint.
  */
 internal class DlnaAvTransportController(
-    private val device: DlnaDeviceDescriptionFetcher.Device
+    private val device: DlnaDeviceDescriptionFetcher.Device,
+    private val relayBaseUrl: java.net.URI
 ) {
 
     fun setUriAndPlay(mediaUrl: String, title: String = "Xtra stream"): Boolean {
         val endpoint = device.avTransportControlUrl ?: return false
         if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return false
+        if (!HlsRelayMediaUrlPolicy.isAllowed(mediaUrl, relayBaseUrl)) return false
         val mediaUri = try { URI(mediaUrl) } catch (_: Exception) { return false }
-        if (!mediaUri.scheme.equals("http", true) && !mediaUri.scheme.equals("https", true)) return false
-        if (mediaUri.userInfo != null || mediaUri.fragment != null) return false
 
         val setUri = DlnaSoapMessageBuilder.setUri(mediaUri.toString(), title)
         if (!send(endpoint, "SetAVTransportURI", setUri)) return false
