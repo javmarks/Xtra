@@ -322,4 +322,51 @@ class HlsRelayHttpServerTest {
     }
 
 
+
+    @Test
+    fun forwardsOnlyExplicitlySafeResponseHeaders() {
+        val registry = HlsRelayResourceRegistry()
+        val segmentUri = URI("https://cdn.example.test/live/segment.ts")
+        val resourceId = registry.register(segmentUri)
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    206,
+                    "Partial Content",
+                    "video/mp2t",
+                    4,
+                    mapOf(
+                        "Content-Range" to "bytes 0-3/8",
+                        "Accept-Ranges" to "bytes",
+                        "Set-Cookie" to "session=private",
+                        "Location" to "https://private.example.test/redirect",
+                        "Content-Encoding" to "gzip"
+                    ),
+                    ByteArrayInputStream(byteArrayOf(1, 2, 3, 4))
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(206, connection.responseCode)
+                assertEquals("bytes 0-3/8", connection.getHeaderField("Content-Range"))
+                assertEquals("bytes", connection.getHeaderField("Accept-Ranges"))
+                assertEquals("no-store", connection.getHeaderField("Cache-Control"))
+                assertEquals(null, connection.getHeaderField("Set-Cookie"))
+                assertEquals(null, connection.getHeaderField("Location"))
+                assertEquals(null, connection.getHeaderField("Content-Encoding"))
+                connection.inputStream.close()
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
 }
