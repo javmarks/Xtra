@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
+import java.io.ByteArrayInputStream
 import java.net.URI
 import org.junit.Test
 
@@ -65,6 +66,31 @@ class DlnaLanHttpClientTest {
             mapOf("SOAPAction" to "\"urn:test\"\u0000"),
             4
         )
+    }
+
+    @Test
+    fun readsChunkedBodyWithValidTrailer() {
+        val body = "4\\r\\ntest\\r\\n0\\r\\nX-Checksum: ok\\r\\n\\r\\n".toByteArray()
+        val result = DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
+        assert(result.contentEquals("test".toByteArray()))
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun rejectsMalformedChunkTrailer() {
+        val body = "1\\na\\r\\n0\\r\\nNot-A-Header\\r\\n\\r\\n".toByteArray()
+        DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun rejectsFramingHeaderInChunkTrailer() {
+        val body = "1\\na\\r\\n0\\r\\nContent-Length: 0\\r\\n\\r\\n".toByteArray()
+        DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun rejectsDuplicateChunkTrailers() {
+        val body = "1\\na\\r\\n0\\r\\nX-Test: one\\r\\nX-Test: two\\r\\n\\r\\n".toByteArray()
+        DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
     }
 
 }
