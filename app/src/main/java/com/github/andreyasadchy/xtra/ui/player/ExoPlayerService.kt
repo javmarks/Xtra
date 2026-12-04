@@ -163,6 +163,7 @@ class ExoPlayerService : BasePlaybackService() {
     // Owned by the foreground playback service; closed when playback changes or stops.
     private var hlsRelaySession: HlsRelaySession? = null
     private var hlsRelayController: DlnaAvTransportController? = null
+    private var volumeBeforeCasting: Float? = null
 
     private var backupQualities: List<String>? = null
     private var updateQualities = false
@@ -2377,6 +2378,9 @@ class ExoPlayerService : BasePlaybackService() {
             }
             hlsRelaySession = relay
             hlsRelayController = controller
+            val localPlayer = secondaryPlayer ?: player
+            volumeBeforeCasting = localPlayer?.volume
+            localPlayer?.volume = 0f
             return true
         } catch (error: Exception) {
             relay.close()
@@ -2402,6 +2406,10 @@ class ExoPlayerService : BasePlaybackService() {
         hlsRelayController = null
         hlsRelaySession?.close()
         hlsRelaySession = null
+        volumeBeforeCasting?.let { previousVolume ->
+            (secondaryPlayer ?: player)?.volume = previousVolume
+        }
+        volumeBeforeCasting = null
     }
 
     fun stop() {
@@ -2441,6 +2449,10 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     fun changeVolume(volume: Float) {
+        if (hlsRelaySession != null) {
+            volumeBeforeCasting = volume
+            return
+        }
         val secondaryPlayer = secondaryPlayer
         if (secondaryPlayer != null) {
             secondaryPlayer.volume = volume
