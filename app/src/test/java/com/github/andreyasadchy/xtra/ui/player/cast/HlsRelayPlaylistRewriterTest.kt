@@ -121,9 +121,8 @@ class HlsRelayPlaylistRewriterTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMalformedUriAttributeInsteadOfLeavingItForRenderer() {
         HlsRelayPlaylistRewriter.rewrite(
-            "#EXTM3U\\n#EXT-X-KEY:METHOD=AES-128,URI=\"bad key.bin\"\\n",
+            "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"bad key.bin\"\n",
             "https://cdn.example/live/index.m3u8"
         ) { "/relay/key" }
     }
-
 }
