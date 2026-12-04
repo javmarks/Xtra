@@ -866,6 +866,7 @@ class ExoPlayerFragment : PlayerFragment() {
     }
 
     override fun onNetworkRestored() {
+        if (playbackService?.isCasting() == true) return
         if (isResumed) {
             if (playbackService?.type == BasePlaybackService.STREAM) {
                 restartPlayer()
@@ -876,7 +877,9 @@ class ExoPlayerFragment : PlayerFragment() {
     }
 
     override fun onNetworkLost() {
-        if (playbackService?.type != BasePlaybackService.STREAM && isResumed) {
+        if (playbackService?.isCasting() != true &&
+            playbackService?.type != BasePlaybackService.STREAM && isResumed
+        ) {
             playbackService?.stop()
         }
     }
