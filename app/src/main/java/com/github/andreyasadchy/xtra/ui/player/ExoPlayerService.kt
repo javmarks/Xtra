@@ -2446,7 +2446,7 @@ class ExoPlayerService : BasePlaybackService() {
 
     internal suspend fun stopCasting(): Boolean {
         val controller = synchronized(this) { hlsRelayController }
-        val stopped = controller?.stop() ?: false
+        val stopped = withContext(Dispatchers.IO) { controller?.stop() ?: false }
         withContext(Dispatchers.Main) { closeCastingSession() }
         return stopped
     }
