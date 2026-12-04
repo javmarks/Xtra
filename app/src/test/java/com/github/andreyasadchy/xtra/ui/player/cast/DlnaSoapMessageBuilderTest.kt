@@ -31,6 +31,17 @@ class DlnaSoapMessageBuilderTest {
         )
     }
 
+    @Test
+    fun removesXml10ControlCharactersButPreservesSupplementaryUnicode() {
+        val request = DlnaSoapMessageBuilder.setUri(
+            "http://192.168.1.10:4321/session/abc",
+            "Live\u0000 stream 🎮"
+        )
+
+        assertFalse(request.contains('\u0000'))
+        assertTrue(request.contains("Live stream 🎮"))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsActionNameThatCouldInjectXml() {
         DlnaSoapMessageBuilder.action("Play><evil", "")
