@@ -31,7 +31,7 @@ jobs:
           cache-provider: 'basic'
 
       - name: Build with Gradle
-        run: ./gradlew assembleRelease
+        run: ./gradlew testDebugUnitTest assembleRelease
 
       - name: Upload a Build Artifact
         uses: actions/upload-artifact@v7
