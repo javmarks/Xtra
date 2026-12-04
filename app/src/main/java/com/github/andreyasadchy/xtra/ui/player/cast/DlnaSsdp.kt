@@ -32,7 +32,7 @@ internal object DlnaSsdp {
      */
     fun parseResponse(packet: String, sourceAddress: Inet4Address? = null): Response? {
         val lines = packet.replace("\r\n", "\n").split('\n')
-        if (!Regex("""^HTTP/1\.[01] 200(?:\\s.*)?$""").matches(lines.firstOrNull().orEmpty())) {
+        if (!Regex("""^HTTP/1\.[01] 200(?:\s.*)?$""").matches(lines.firstOrNull().orEmpty())) {
             return null
         }
 
