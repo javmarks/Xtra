@@ -31,24 +31,31 @@ internal object DlnaSsdp {
      * hosts are accepted; fetching device descriptions is a separate, bounded operation.
      */
     fun parseResponse(packet: String, sourceAddress: Inet4Address? = null): Response? {
-        val lines = packet.replace("\r\n", "\n").split('\n')
-        if (!Regex("""^HTTP/1\.[01] 200(?:\s.*)?$""").matches(lines.firstOrNull().orEmpty())) {
+        // SSDP responses are small UDP HTTP messages. Require canonical CRLF framing
+        // and cap the decoded packet before parsing any untrusted header values.
+        if (packet.length !in 1..MAX_RESPONSE_CHARS ||
+            !packet.endsWith("\\r\\n\\r\\n") ||
+            packet.replace("\\r\\n", "").any { it == '\\r' || it == '\\n' }
+        ) return null
+        val lines = packet.split("\\r\\n")
+        if (!Regex("""^HTTP/1\\.[01] 200(?: .*)?$""").matches(lines.firstOrNull().orEmpty())) {
             return null
         }
 
         val headers = mutableMapOf<String, String>()
-        lines.drop(1).forEach { line ->
+        for (line in lines.drop(1)) {
+            if (line.isEmpty()) break
             val separator = line.indexOf(':')
-            if (separator > 0) {
-                val name = line.substring(0, separator).trim().lowercase()
-                val value = line.substring(separator + 1).trim()
-                if (name.isNotEmpty() && value.isNotEmpty() && value.length <= 2048) {
-                    // Duplicate LOCATION/ST/USN fields are ambiguous; reject the packet
-                    // rather than allowing an attacker to choose parser-dependent values.
-                    if (headers.containsKey(name)) return null
-                    headers[name] = value
-                }
-            }
+            if (separator <= 0) return null
+            val rawName = line.substring(0, separator)
+            if (!rawName.matches(Regex("""[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}"""))) return null
+            val name = rawName.lowercase()
+            val value = line.substring(separator + 1).trim()
+            if (value.length > MAX_HEADER_VALUE_LENGTH ||
+                value.any { it.code < 0x20 || it.code == 0x7f } ||
+                headers.containsKey(name)
+            ) return null
+            headers[name] = value
         }
 
         val location = try { URI(headers["location"] ?: return null) } catch (_: Exception) {
@@ -79,4 +86,7 @@ internal object DlnaSsdp {
         } ?: return null
         return Response(location, st, usn)
     }
+
+    private const val MAX_RESPONSE_CHARS = 8 * 1024
+    private const val MAX_HEADER_VALUE_LENGTH = 2048
 }
