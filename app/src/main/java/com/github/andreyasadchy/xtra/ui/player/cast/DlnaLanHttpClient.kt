@@ -42,28 +42,31 @@ internal object DlnaLanHttpClient {
         headers: Map<String, String>,
         bodySize: Int
     ): Map<String, String> {
-            val requestHeaders = linkedMapOf(
-                "Host" to if (port == 80) host else "$host:$port",
-                "Connection" to "close",
-                "Accept" to "*/*"
-            )
-            val seenHeaderNames = requestHeaders.keys.mapTo(mutableSetOf()) { it.lowercase() }
-            headers.forEach { (name, value) ->
-                require(name.matches(Regex("[A-Za-z0-9-]{1,64}")))
-                require(!name.equals("Host", true) &&
-                    !name.equals("Connection", true) &&
-                    !name.equals("Content-Length", true) &&
-                    !name.equals("Transfer-Encoding", true)
-                ) { "Reserved LAN HTTP header" }
-                require(seenHeaderNames.add(name.lowercase())) { "Duplicate LAN HTTP request header" }
-                require(value.length <= 4096 && value.none { it.code < 0x20 || it.code == 0x7f }) {
-                    "Invalid LAN HTTP header value"
-                }
-                requestHeaders[name] = value
+        require(port in 1..65535)
+        require(method == "GET" || method == "POST")
+        require(bodySize >= 0)
+        val requestHeaders = linkedMapOf(
+            "Host" to if (port == 80) host else "$host:$port",
+            "Connection" to "close",
+            "Accept" to "*/*"
+        )
+        val seenHeaderNames = requestHeaders.keys.mapTo(mutableSetOf()) { it.lowercase() }
+        headers.forEach { (name, value) ->
+            require(name.matches(Regex("[A-Za-z0-9-]{1,64}")))
+            require(!name.equals("Host", true) &&
+                !name.equals("Connection", true) &&
+                !name.equals("Content-Length", true) &&
+                !name.equals("Transfer-Encoding", true)
+            ) { "Reserved LAN HTTP header" }
+            require(seenHeaderNames.add(name.lowercase())) { "Duplicate LAN HTTP request header" }
+            require(value.length <= 4096 && value.none { it.code < 0x20 || it.code == 0x7f }) {
+                "Invalid LAN HTTP header value"
             }
-            if (method == "POST") {
-                requestHeaders["Content-Length"] = body.size.toString()
-            }
+            requestHeaders[name] = value
+        }
+        if (method == "POST") {
+            requestHeaders["Content-Length"] = bodySize.toString()
+        }
         return requestHeaders
     }
 
