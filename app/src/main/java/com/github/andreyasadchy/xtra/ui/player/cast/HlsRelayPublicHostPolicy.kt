@@ -15,7 +15,7 @@ internal object HlsRelayPublicHostPolicy {
         require(uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) {
             "Only HTTP(S) relay targets are allowed"
         }
-        val host = uri.host?.trim()?.trimEnd('.')?.lowercase()
+        val host = uri.host?.trim()?.removePrefix("[")?.removeSuffix("]")?.trimEnd('.')?.lowercase()
         require(!host.isNullOrBlank() && uri.userInfo == null) {
             "Relay target must have a host and no embedded credentials"
         }
