@@ -2405,6 +2405,17 @@ class ExoPlayerService : BasePlaybackService() {
         }
     }
 
+    /** Reads receiver-owned playback state without touching the phone player's timeline. */
+    internal suspend fun getCastingPlaybackStatus(): DlnaCastingPlaybackStatus? {
+        val controller = synchronized(this) { hlsRelayController } ?: return null
+        return withContext(Dispatchers.IO) {
+            val state = controller.getTransportState()
+            val position = controller.getPositionInfo()
+            if (state == null && position == null) null
+            else DlnaCastingPlaybackStatus(state, position)
+        }
+    }
+
     internal suspend fun stopCasting(): Boolean {
         val controller = synchronized(this) { hlsRelayController }
         val stopped = controller?.stop() ?: false
