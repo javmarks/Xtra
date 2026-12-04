@@ -9,8 +9,9 @@ import java.net.URI
 /**
  * Executes registered HLS resource requests with an injected OkHttp Call.Factory.
  *
- * The caller must inject a client configured for the same network/proxy route that Xtra
- * selected for this playback session. Do not pass Xtra's BODY-logging client in debug builds.
+ * The caller must inject an OkHttp client whose direct route is permitted for relay use.
+ * Proxy routes are deliberately rejected until proxy-side destination validation exists.
+ * Do not pass Xtra's BODY-logging client in debug builds.
  */
 internal class OkHttpHlsRelayUpstreamFetcher(
     callFactory: Call.Factory,
@@ -20,8 +21,8 @@ internal class OkHttpHlsRelayUpstreamFetcher(
     private val sourceClient: OkHttpClient = callFactory as? OkHttpClient
         ?: throw IllegalArgumentException("Relay requires an OkHttpClient with enforceable DNS policy")
 
-    // Clone the selected OkHttp client so its proxy, authentication, timeouts, and
-    // connection settings remain intact while validated DNS answers are pinned.
+    // Clone the source client to retain its timeouts and connection settings while
+    // installing connection-time DNS validation. Proxy routes are rejected below.
     // Unknown Call.Factory implementations fail closed until they provide equivalent
     // connection-time DNS validation.
     private val safeCallFactory: Call.Factory = sourceClient.newBuilder()
