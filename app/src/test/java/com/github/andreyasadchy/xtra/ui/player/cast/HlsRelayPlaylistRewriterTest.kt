@@ -93,7 +93,7 @@ class HlsRelayPlaylistRewriterTest {
             "https://cdn.example/live/index.m3u8"
         ) { "/relay/segment" }
 
-        assertEquals("#EXTM3U\\n    \\t  \\n/relay/segment\\n", rewritten)
+        assertEquals("#EXTM3U\n    \t  \n/relay/segment\n", rewritten)
     }
 
     @Test
