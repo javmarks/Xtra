@@ -40,10 +40,14 @@ import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GamePagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
 import com.github.andreyasadchy.xtra.ui.player.cast.DlnaRendererRepository
+import com.github.andreyasadchy.xtra.ui.player.cast.DlnaCastingPlaybackStatus
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.prefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -57,10 +61,32 @@ class ExoPlayerFragment : PlayerFragment() {
 
     private var serviceConnection: ServiceConnection? = null
     private var playerListener: Player.Listener? = null
+    private var castingStatusJob: Job? = null
+    private var latestCastingStatus: DlnaCastingPlaybackStatus? = null
     private val updateProgressAction = Runnable { if (view != null) updateProgress() }
 
     override fun onStart() {
         super.onStart()
+        castingStatusJob?.cancel()
+        castingStatusJob = viewLifecycleOwner.lifecycleScope.launch {
+            while (isActive) {
+                val service = playbackService
+                if (service?.isCasting() == true) {
+                    val status = try {
+                        service.getCastingPlaybackStatus()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (status != null && view != null) {
+                        latestCastingStatus = status
+                        updateCastingPlaybackUi(status)
+                    }
+                } else {
+                    latestCastingStatus = null
+                }
+                delay(CAST_STATUS_POLL_INTERVAL_MS)
+            }
+        }
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 binding.bufferingIndicator.isVisible = playbackState == Player.STATE_BUFFERING
@@ -436,19 +462,43 @@ class ExoPlayerFragment : PlayerFragment() {
     override fun getTotalDuration() = (playbackService?.player?.currentManifest as? HlsManifest)?.mediaPlaylist?.durationUs?.div(1000)
 
     override fun playPause() {
-        playbackService?.togglePause()
+        val service = playbackService ?: return
+        if (service.isCasting()) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                service.toggleCastingPlayback()
+            }
+        } else {
+            service.togglePause()
+        }
     }
 
     override fun rewind() {
-        playbackService?.seekBack()
+        val service = playbackService ?: return
+        if (service.isCasting()) {
+            val seconds = (requireContext().prefs().getString(C.PLAYER_REWIND, "10")?.toLongOrNull() ?: 10L)
+            viewLifecycleOwner.lifecycleScope.launch { service.seekCastingBySeconds(-seconds) }
+        } else {
+            service.seekBack()
+        }
     }
 
     override fun fastForward() {
-        playbackService?.seekForward()
+        val service = playbackService ?: return
+        if (service.isCasting()) {
+            val seconds = (requireContext().prefs().getString(C.PLAYER_FORWARD, "10")?.toLongOrNull() ?: 10L)
+            viewLifecycleOwner.lifecycleScope.launch { service.seekCastingBySeconds(seconds) }
+        } else {
+            service.seekForward()
+        }
     }
 
     override fun seek(position: Long) {
-        playbackService?.seekTo(position)
+        val service = playbackService ?: return
+        if (service.isCasting()) {
+            viewLifecycleOwner.lifecycleScope.launch { service.seekCastingTo(position) }
+        } else {
+            service.seekTo(position)
+        }
     }
 
     override fun seekToLivePosition() {
@@ -463,7 +513,36 @@ class ExoPlayerFragment : PlayerFragment() {
         playbackService?.changeVolume(volume)
     }
 
+    private fun updateCastingPlaybackUi(status: DlnaCastingPlaybackStatus) {
+        val controls = binding.playerControls
+        val isPlaying = status.transportState == "PLAYING" || status.transportState == "TRANSITIONING"
+        controls.playPause.setImageResource(
+            if (isPlaying) R.drawable.baseline_pause_black_48 else R.drawable.baseline_play_arrow_black_48
+        )
+        controls.playPause.visibility = View.VISIBLE
+        status.position?.let { position ->
+            position.durationMs?.let { duration ->
+                controls.progressBar.setDuration(duration)
+                controls.duration.text = DateUtils.formatElapsedTime(duration / 1000L)
+            }
+            position.positionMs?.let { current ->
+                if (!controls.progressBar.isPressed) {
+                    controls.position.text = DateUtils.formatElapsedTime(current / 1000L)
+                    controls.progressBar.setPosition(current)
+                    controls.progressBar.setBufferedPosition(current)
+                }
+                if (playbackService?.type == BasePlaybackService.VIDEO) {
+                    chatFragment?.updatePosition(current)
+                }
+            }
+        }
+    }
+
     override fun updateProgress() {
+        if (playbackService?.isCasting() == true) {
+            latestCastingStatus?.let(::updateCastingPlaybackUi)
+            return
+        }
         with(binding.playerControls) {
             if (root.isVisible && !progressBar.isPressed) {
                 val currentPosition = playbackService?.player?.currentPosition ?: 0
@@ -753,6 +832,7 @@ class ExoPlayerFragment : PlayerFragment() {
         serviceConnection = null
         playbackService?.stopSelf()
         playbackService = null
+        latestCastingStatus = null
     }
 
     override fun retry(item: String) {
@@ -760,6 +840,8 @@ class ExoPlayerFragment : PlayerFragment() {
     }
 
     override fun onStop() {
+        castingStatusJob?.cancel()
+        castingStatusJob = null
         super.onStop()
         if (playbackService != null) {
             val isInPIPMode = when {
@@ -777,6 +859,10 @@ class ExoPlayerFragment : PlayerFragment() {
         playbackService?.serviceListener = null
         serviceConnection?.let { requireContext().unbindService(it) }
         serviceConnection = null
+    }
+
+    private companion object {
+        const val CAST_STATUS_POLL_INTERVAL_MS = 4_000L
     }
 
     override fun onNetworkRestored() {
