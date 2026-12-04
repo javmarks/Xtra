@@ -87,7 +87,7 @@ class HlsRelayPlaylistRewriterTest {
 
     @Test
     fun preservesWhitespaceOnlyLinesWithoutAttemptingToRewriteThem() {
-        val playlist = "#EXTM3U\\n    \\t  \\nsegment.ts\\n"
+        val playlist = "#EXTM3U\n    \t  \nsegment.ts\n"
         val rewritten = HlsRelayPlaylistRewriter.rewrite(
             playlist,
             "https://cdn.example/live/index.m3u8"
