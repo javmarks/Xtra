@@ -70,6 +70,11 @@ internal object DlnaLanHttpClient {
             )
             headers.forEach { (name, value) ->
                 require(name.matches(Regex("[A-Za-z0-9-]{1,64}")))
+                require(!name.equals("Host", true) &&
+                    !name.equals("Connection", true) &&
+                    !name.equals("Content-Length", true) &&
+                    !name.equals("Transfer-Encoding", true)
+                ) { "Reserved LAN HTTP header" }
                 require(value.length <= 4096 && !value.contains('\r') && !value.contains('\n'))
                 requestHeaders[name] = value
             }
@@ -101,12 +106,16 @@ internal object DlnaLanHttpClient {
                 if (line.isEmpty()) break
                 val colon = line.indexOf(':')
                 if (colon <= 0) throw IllegalStateException("Invalid LAN HTTP header")
-                val name = line.substring(0, colon).trim().lowercase()
-                val value = line.substring(colon + 1).trim()
-                if (name.isEmpty() || value.contains('\r') || value.contains('\n')) {
-                    throw IllegalStateException("Invalid LAN HTTP header")
+                val rawName = line.substring(0, colon)
+                if (!rawName.matches(Regex("[A-Za-z0-9!#$%&'*+.^_\u0060|~-]{1,64}"))) {
+                    throw IllegalStateException("Invalid LAN HTTP header name")
                 }
-                responseHeaders.putIfAbsent(name, value)
+                val name = rawName.lowercase()
+                val value = line.substring(colon + 1).trim()
+                if (value.contains('\r') || value.contains('\n') || responseHeaders.containsKey(name)) {
+                    throw IllegalStateException("Invalid or duplicate LAN HTTP header")
+                }
+                responseHeaders[name] = value
             }
             if (status in 300..399) throw IllegalStateException("LAN HTTP redirects are not allowed")
             val transferEncoding = responseHeaders["transfer-encoding"].orEmpty()
@@ -143,7 +152,6 @@ internal object DlnaLanHttpClient {
             if (value == -1) throw IllegalStateException("Unexpected end of LAN HTTP headers")
             if (previous == 13 && value == 10) {
                 val line = bytes.toByteArray()
-                if (line.isNotEmpty()) line[line.size - 1] = line.last()
                 return line.toString(Charsets.US_ASCII).dropLast(1)
             }
             bytes.write(value)
