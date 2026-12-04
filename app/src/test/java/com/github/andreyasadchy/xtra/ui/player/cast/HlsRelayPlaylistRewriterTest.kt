@@ -113,7 +113,7 @@ class HlsRelayPlaylistRewriterTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMalformedResourceUriInsteadOfLeavingItForRenderer() {
         HlsRelayPlaylistRewriter.rewrite(
-            "#EXTM3U\\nsegments/bad uri.ts\\n",
+            "#EXTM3U\nsegments/bad uri.ts\n",
             "https://cdn.example/live/index.m3u8"
         ) { "/relay/resource" }
     }
