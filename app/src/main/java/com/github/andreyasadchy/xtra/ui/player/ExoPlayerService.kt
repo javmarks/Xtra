@@ -2416,6 +2416,33 @@ class ExoPlayerService : BasePlaybackService() {
         }
     }
 
+    internal suspend fun toggleCastingPlayback(): Boolean {
+        val controller = synchronized(this) { hlsRelayController } ?: return false
+        return withContext(Dispatchers.IO) {
+            when (controller.getTransportState()) {
+                "PLAYING", "TRANSITIONING" -> controller.pause()
+                else -> controller.play()
+            }
+        }
+    }
+
+    internal suspend fun seekCastingBySeconds(deltaSeconds: Long): Boolean {
+        val controller = synchronized(this) { hlsRelayController } ?: return false
+        return withContext(Dispatchers.IO) {
+            val current = controller.getPositionInfo()?.positionMs ?: return@withContext false
+            val target = (current / 1000L + deltaSeconds).coerceAtLeast(0L)
+            controller.seekToSeconds(target)
+        }
+    }
+
+    internal suspend fun seekCastingTo(positionMs: Long): Boolean {
+        val controller = synchronized(this) { hlsRelayController } ?: return false
+        if (positionMs < 0) return false
+        return withContext(Dispatchers.IO) {
+            controller.seekToSeconds(positionMs / 1000L)
+        }
+    }
+
     internal suspend fun stopCasting(): Boolean {
         val controller = synchronized(this) { hlsRelayController }
         val stopped = controller?.stop() ?: false
