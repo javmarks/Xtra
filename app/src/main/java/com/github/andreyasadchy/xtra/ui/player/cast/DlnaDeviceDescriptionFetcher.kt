@@ -46,15 +46,29 @@ internal object DlnaDeviceDescriptionFetcher {
             val length = connection.contentLengthLong
             if (length > MAX_DESCRIPTION_BYTES) return null
 
+            val descriptionBytes = BufferedInputStream(connection.inputStream).use {
+                readBounded(it, MAX_DESCRIPTION_BYTES) ?: return null
+            }
             val parser = Xml.newPullParser().apply {
                 setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
-                setInput(BufferedInputStream(connection.inputStream), null)
+                setInput(descriptionBytes.inputStream(), null)
             }
             parse(parser, descriptionUrl)
         } catch (_: Exception) {
             null
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray? {
+        val output = java.io.ByteArrayOutputStream(minOf(limit, 16 * 1024))
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count == -1) return output.toByteArray()
+            if (output.size() + count > limit) return null
+            output.write(buffer, 0, count)
         }
     }
 
