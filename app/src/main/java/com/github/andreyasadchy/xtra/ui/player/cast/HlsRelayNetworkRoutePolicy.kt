@@ -21,6 +21,22 @@ internal enum class HlsRelayPlaybackRoute {
  */
 internal object HlsRelayNetworkRoutePolicy {
 
+    fun classifyPlaybackRoute(
+        networkLibrary: String,
+        okhttpLibrary: String,
+        customProxyActive: Boolean,
+        streamProxyActive: Boolean
+    ): HlsRelayPlaybackRoute = when {
+        networkLibrary != okhttpLibrary -> when (networkLibrary) {
+            "cronet" -> HlsRelayPlaybackRoute.CRONET
+            "http_engine" -> HlsRelayPlaybackRoute.HTTP_ENGINE
+            else -> HlsRelayPlaybackRoute.UNKNOWN
+        }
+        streamProxyActive -> HlsRelayPlaybackRoute.STREAM_PROXY
+        customProxyActive -> HlsRelayPlaybackRoute.CUSTOM_PROXY
+        else -> HlsRelayPlaybackRoute.DIRECT_OKHTTP
+    }
+
     fun requireRelayCompatible(route: HlsRelayPlaybackRoute) {
         require(route == HlsRelayPlaybackRoute.DIRECT_OKHTTP) {
             "HLS relay is unavailable for the selected playback network route"
