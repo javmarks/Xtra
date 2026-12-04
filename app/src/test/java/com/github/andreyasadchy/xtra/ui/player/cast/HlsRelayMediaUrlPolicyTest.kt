@@ -70,6 +70,29 @@ class HlsRelayMediaUrlPolicyTest {
     }
 
     @Test
+    fun rejectsRelayBaseWithUnexpectedPathOrInvalidPort() {
+        val media = "http://192.168.1.20:49152/0123456789abcdef0123456789abcdef/0123456789abcdef0123456789abcdef"
+        assertFalse(
+            HlsRelayMediaUrlPolicy.isAllowed(
+                media,
+                URI("http://192.168.1.20:49152/unexpected")
+            )
+        )
+        assertFalse(
+            HlsRelayMediaUrlPolicy.isAllowed(
+                "http://192.168.1.20/0123456789abcdef0123456789abcdef/0123456789abcdef0123456789abcdef",
+                relayBase
+            )
+        )
+        assertFalse(
+            HlsRelayMediaUrlPolicy.isAllowed(
+                "http://192.168.1.20:70000/0123456789abcdef0123456789abcdef/0123456789abcdef0123456789abcdef",
+                relayBase
+            )
+        )
+    }
+
+    @Test
     fun rejectsCredentialsQueriesFragmentsAndLoopbackRelayBases() {
         assertFalse(
             HlsRelayMediaUrlPolicy.isAllowed(
