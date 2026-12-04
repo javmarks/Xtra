@@ -26,6 +26,16 @@ internal class DlnaAvTransportController(
         return send(endpoint, "Play", DlnaSoapMessageBuilder.play())
     }
 
+    fun getTransportState(): String? {
+        val response = sendActionForResponse("GetTransportInfo", "<InstanceID>0</InstanceID>") ?: return null
+        return DlnaAvTransportStatusParser.transportState(response.body)
+    }
+
+    fun getPositionInfo(): DlnaPlaybackPosition? {
+        val response = sendActionForResponse("GetPositionInfo", "<InstanceID>0</InstanceID>") ?: return null
+        return DlnaAvTransportStatusParser.position(response.body)
+    }
+
     fun pause(): Boolean = sendAction("Pause", "<InstanceID>0</InstanceID>")
     fun stop(): Boolean = sendAction("Stop", "<InstanceID>0</InstanceID>")
     fun play(): Boolean = sendAction("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
