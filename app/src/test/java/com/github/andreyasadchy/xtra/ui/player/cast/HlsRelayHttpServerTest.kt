@@ -87,4 +87,40 @@ class HlsRelayHttpServerTest {
             server.closeRelay()
         }
     }
+    @Test
+    fun preservesErrorBodyForPlaylistResponses() {
+        val registry = HlsRelayResourceRegistry()
+        val playlistUri = URI("https://cdn.example.test/live/index.m3u8")
+        val errorBody = "upstream unavailable".toByteArray()
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    403,
+                    "Forbidden",
+                    "application/vnd.apple.mpegurl",
+                    errorBody.size.toLong(),
+                    emptyMap(),
+                    ByteArrayInputStream(errorBody)
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+        val playlistId = registry.register(playlistUri)
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(playlistId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(403, connection.responseCode)
+                assertEquals("upstream unavailable", connection.errorStream.bufferedReader().readText())
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
 }
