@@ -3139,6 +3139,14 @@ class ExoPlayerService : BasePlaybackService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         savePosition()
+        // A selected DLNA renderer is still pulling media from this foreground
+        // playback service. Removing Xtra from Recents must not tear down the
+        // relay or stop the TV session; normal non-cast playback keeps its
+        // existing task-removal behavior.
+        if (isCasting()) {
+            super.onTaskRemoved(rootIntent)
+            return
+        }
         player?.playWhenReady = false
         secondaryPlayer?.playWhenReady = false
         stopSelf()
