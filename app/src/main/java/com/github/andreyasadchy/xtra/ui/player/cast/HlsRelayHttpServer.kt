@@ -58,15 +58,18 @@ internal class HlsRelayHttpServer(
             return textResponse(RelayStatus(502, "Bad Gateway"), "Upstream request failed")
         }
 
-        try {
-            val mimeType = response.contentType?.substringBefore(';')?.trim()
-                ?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
-            val isPlaylist = isPlaylist(upstreamUri, mimeType)
+        val mimeType = response.contentType?.substringBefore(';')?.trim()
+            ?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
+        // Only successful playlists are consumed and rewritten. Non-success responses,
+        // including playlist 4xx/5xx bodies, must remain open for NanoHTTPD to transmit.
+        val rewritePlaylist = isPlaylist(upstreamUri, mimeType) &&
+            response.statusCode in 200..299
 
+        try {
             val body: InputStream
             val length: Long
             val responseMimeType: String
-            if (isPlaylist && response.statusCode in 200..299) {
+            if (rewritePlaylist) {
                 val playlistBytes = readBounded(response.body, MAX_PLAYLIST_BYTES)
                     ?: return textResponse(RelayStatus(502, "Bad Gateway"), "Playlist exceeds size limit")
                 val playlistText = playlistBytes.toString(Charsets.UTF_8)
@@ -99,9 +102,9 @@ internal class HlsRelayHttpServer(
         } catch (_: Exception) {
             return textResponse(RelayStatus(502, "Bad Gateway"), "Unable to process upstream response")
         } finally {
-            // Playlist bodies are consumed and closed here. Segment bodies remain owned by the
-            // NanoHTTPD response stream and are closed by the HTTP server after transmission.
-            if (isPlaylist(upstreamUri, response.contentType.orEmpty())) {
+            // A rewritten playlist has been fully buffered, so its upstream response can
+            // be closed now. Segment and upstream error bodies are owned by NanoHTTPD.
+            if (rewritePlaylist) {
                 try { response.close() } catch (_: IOException) { }
             }
         }
@@ -141,7 +144,7 @@ internal class HlsRelayHttpServer(
         headers.forEach { (name, value) ->
             if (name.lowercase() in allowed &&
                 value.length <= MAX_RESPONSE_HEADER_LENGTH &&
-                !value.contains('\r') && !value.contains('\n')
+                !value.contains('\\r') && !value.contains('\\n')
             ) {
                 response.addHeader(name, value)
             }
