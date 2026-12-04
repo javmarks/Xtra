@@ -49,7 +49,7 @@ internal object DlnaDeviceDescriptionFetcher {
     internal fun parse(xml: ByteArray, baseUrl: URI): Device? {
         var friendlyName: String? = null
         var udn: String? = null
-        val services = mutableListOf<Pair<String?, String?>>()
+        var avTransportPath: String? = null
         var inService = false
         var serviceDepth = -1
         var serviceType: String? = null
@@ -123,7 +123,9 @@ internal object DlnaDeviceDescriptionFetcher {
                     captureText.setLength(0)
                 }
                 if (name == "service" && inService && depth == serviceDepth) {
-                    services += serviceType to controlPath
+                    if (avTransportPath == null && serviceType == AV_TRANSPORT_SERVICE) {
+                        avTransportPath = controlPath
+                    }
                     inService = false
                     serviceDepth = -1
                 }
@@ -132,11 +134,8 @@ internal object DlnaDeviceDescriptionFetcher {
         }
         reader.parse(InputSource(ByteArrayInputStream(xml)))
 
-        val controlUri = services.firstNotNullOfOrNull { (type, path) ->
-            if (type == AV_TRANSPORT_SERVICE && !path.isNullOrBlank()) {
-                resolveSameHost(baseUrl, path)
-            } else null
-        }
+        val controlUri = avTransportPath?.takeIf { it.isNotBlank() }
+            ?.let { resolveSameHost(baseUrl, it) }
         return Device(
             friendlyName?.takeIf { it.isNotBlank() } ?: "DLNA renderer",
             udn.orEmpty(),
