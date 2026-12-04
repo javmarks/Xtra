@@ -72,4 +72,27 @@ class HlsRelayNetworkRoutePolicyTest {
     }
 
 
+
+    @Test
+    fun classifiesSelectedPlaybackTransportWithoutGuessingPreferenceValues() {
+        fun classify(
+            library: String,
+            customProxy: Boolean = false,
+            streamProxy: Boolean = false
+        ) = HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
+            networkLibrary = library,
+            okhttpLibrary = "okhttp-pref",
+            cronetLibrary = "cronet-pref",
+            httpEngineLibrary = "engine-pref",
+            customProxyActive = customProxy,
+            streamProxyActive = streamProxy
+        )
+
+        assertEquals(HlsRelayPlaybackRoute.DIRECT_OKHTTP, classify("okhttp-pref"))
+        assertEquals(HlsRelayPlaybackRoute.CUSTOM_PROXY, classify("okhttp-pref", customProxy = true))
+        assertEquals(HlsRelayPlaybackRoute.STREAM_PROXY, classify("okhttp-pref", streamProxy = true))
+        assertEquals(HlsRelayPlaybackRoute.CRONET, classify("cronet-pref"))
+        assertEquals(HlsRelayPlaybackRoute.HTTP_ENGINE, classify("engine-pref"))
+        assertEquals(HlsRelayPlaybackRoute.UNKNOWN, classify("unrecognized"))
+    }
 }
