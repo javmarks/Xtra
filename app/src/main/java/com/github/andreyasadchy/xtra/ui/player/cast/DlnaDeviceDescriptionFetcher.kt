@@ -77,8 +77,8 @@ internal object DlnaDeviceDescriptionFetcher {
         reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
         reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
         try {
-            reader.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-            reader.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+            reader.setProperty("http://javax.xml.XMLConstants/property/accessExternalDTD", "")
+            reader.setProperty("http://javax.xml.XMLConstants/property/accessExternalSchema", "")
         } catch (_: Exception) {
             // The explicit entity/DOCTYPE features above remain the required protection.
         }
@@ -167,7 +167,6 @@ internal object DlnaDeviceDescriptionFetcher {
         ) return null
         return resolved
     }
-
 
     private const val AV_TRANSPORT_SERVICE =
         "urn:schemas-upnp-org:service:AVTransport:1"
