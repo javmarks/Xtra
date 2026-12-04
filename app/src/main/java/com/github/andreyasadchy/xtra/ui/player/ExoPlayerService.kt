@@ -2342,7 +2342,7 @@ class ExoPlayerService : BasePlaybackService() {
      * Only ordinary OkHttp playback without Xtra proxy routes is supported at this stage.
      */
     @Synchronized
-    fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
+    internal fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
         closeCastingSession()
         val sourceUrl = playlistUrl?.takeIf { it.isNotBlank() } ?: return false
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
