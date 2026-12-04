@@ -50,10 +50,24 @@ internal object DlnaSoapMessageBuilder {
              </u:$action></s:Body>
            </s:Envelope>""".trimIndent()
 
-    private fun xmlEscape(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
+    private fun xmlEscape(value: String): String {
+        val validXml = StringBuilder(value.length)
+        val codePoints = value.codePoints().iterator()
+        while (codePoints.hasNext()) {
+            val codePoint = codePoints.nextInt()
+            val isXml10Character = codePoint == 0x9 ||
+                codePoint == 0xA ||
+                codePoint == 0xD ||
+                codePoint in 0x20..0xD7FF ||
+                codePoint in 0xE000..0xFFFD ||
+                codePoint in 0x10000..0x10FFFF
+            if (isXml10Character) validXml.appendCodePoint(codePoint)
+        }
+        return validXml.toString()
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;")
+    }
 }
