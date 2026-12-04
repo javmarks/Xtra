@@ -77,6 +77,18 @@ class DlnaLanHttpClientTest {
     }
 
     @Test(expected = IllegalStateException::class)
+    fun rejectsWhitespaceInChunkSize() {
+        val body = " 1\\r\\na\\r\\n0\\r\\n\\r\\n".toByteArray()
+        DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun rejectsChunkExtensionsInsteadOfParsingLoosely() {
+        val body = "1;foo=bar\\r\\na\\r\\n0\\r\\n\\r\\n".toByteArray()
+        DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
+    }
+
+    @Test(expected = IllegalStateException::class)
     fun rejectsMalformedChunkTrailer() {
         val body = "1\r\na\r\n0\r\nNot-A-Header\r\n\r\n".toByteArray()
         DlnaLanHttpClient.readChunked(ByteArrayInputStream(body), 1024)
