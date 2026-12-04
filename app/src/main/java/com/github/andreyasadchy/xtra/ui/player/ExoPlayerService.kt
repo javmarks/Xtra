@@ -949,7 +949,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     private suspend fun loadStream(restorePauseState: Boolean = false, restart: Boolean = false) {
-        closeCastingSession()
+        closeCastingSession(resumeLocalPlayback = false)
         channelLogin?.let { channelLogin ->
             var streamProxy = if (useStreamProxy) {
                 streamProxyList?.getOrNull(currentStreamProxy).also {
@@ -1300,7 +1300,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     private suspend fun loadVideo(restorePauseState: Boolean = false) {
-        closeCastingSession()
+        closeCastingSession(resumeLocalPlayback = false)
         videoId?.let { videoId ->
             val playbackPosition = if (prefs().getBoolean(C.PLAYER_USE_VIDEO_POSITIONS, true)) {
                 videoId.toLongOrNull()?.let { xtraModule.playerRepository.getVideoPosition(it)?.position }
