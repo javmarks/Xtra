@@ -52,6 +52,21 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
         val arguments = requireArguments()
         val type = arguments.getString(TYPE)
         with(binding) {
+            if (type == BasePlaybackService.STREAM || type == BasePlaybackService.VIDEO) {
+                menuCast.visibility = View.VISIBLE
+                val playerFragment = parentFragment as? PlayerFragment
+                menuCast.text = getString(
+                    if (playerFragment?.isCasting() == true) R.string.stop_casting else R.string.cast_to_tv
+                )
+                menuCast.setOnClickListener {
+                    if (playerFragment?.isCasting() == true) {
+                        playerFragment.stopCasting()
+                    } else {
+                        playerFragment?.castToDevice()
+                    }
+                    dismiss()
+                }
+            }
             if (type != BasePlaybackService.STREAM && requireContext().prefs().getBoolean(C.PLAYER_MENU_SPEED, false)) {
                 menuSpeed.visibility = View.VISIBLE
                 menuSpeed.setOnClickListener {
