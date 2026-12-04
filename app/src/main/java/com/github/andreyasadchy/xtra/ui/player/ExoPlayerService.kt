@@ -3086,9 +3086,21 @@ class ExoPlayerService : BasePlaybackService() {
                 schedule(duration) {
                     Handler(Looper.getMainLooper()).post {
                         savePosition()
-                        player?.clearMediaItems()
-                        player?.playWhenReady = false
-                        stopSelf()
+                        if (isCasting()) {
+                            // The renderer owns playback during a cast. Stop it explicitly
+                            // before tearing down the relay, otherwise the TV can be left
+                            // showing a stalled stream when the sleep timer expires.
+                            lifecycleScope.launch {
+                                stopCasting()
+                                player?.clearMediaItems()
+                                player?.playWhenReady = false
+                                stopSelf()
+                            }
+                        } else {
+                            player?.clearMediaItems()
+                            player?.playWhenReady = false
+                            stopSelf()
+                        }
                     }
                 }
             }
