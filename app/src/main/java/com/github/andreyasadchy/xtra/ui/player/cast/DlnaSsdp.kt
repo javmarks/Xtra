@@ -32,9 +32,9 @@ internal object DlnaSsdp {
      */
     fun parseResponse(packet: String, sourceAddress: Inet4Address? = null): Response? {
         val lines = packet.replace("\r\n", "\n").split('\n')
-        if (!lines.firstOrNull().orEmpty().startsWith("HTTP/1.1 200") &&
-            !lines.firstOrNull().orEmpty().startsWith("HTTP/1.0 200")
-        ) return null
+        if (!Regex("""^HTTP/1\\.[01] 200(?:\\s.*)?$""").matches(lines.firstOrNull().orEmpty())) {
+            return null
+        }
 
         val headers = mutableMapOf<String, String>()
         lines.drop(1).forEach { line ->
@@ -54,7 +54,7 @@ internal object DlnaSsdp {
         val host = location.host ?: return null
         if (!location.scheme.equals("http", ignoreCase = true) ||
             location.userInfo != null ||
-            location.port !in -1..65535 ||
+            (location.port != -1 && location.port !in 1..65535) ||
             location.query != null ||
             location.fragment != null
         ) return null
@@ -71,7 +71,9 @@ internal object DlnaSsdp {
 
         val st = headers["st"] ?: return null
         if (!st.equals(SEARCH_TARGET, ignoreCase = true)) return null
-        val usn = headers["usn"] ?: return null
+        val usn = headers["usn"]?.takeIf {
+            it.length in 1..512 && it.none { character -> character.isISOControl() }
+        } ?: return null
         return Response(location, st, usn)
     }
 }
