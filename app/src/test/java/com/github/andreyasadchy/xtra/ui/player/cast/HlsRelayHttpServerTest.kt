@@ -1,0 +1,90 @@
+package com.github.andreyasadchy.xtra.ui.player.cast
+
+import fi.iki.elonen.NanoHTTPD
+import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HlsRelayHttpServerTest {
+
+    @Test
+    fun streamsRegisteredResourceWithoutAcceptingAnUpstreamUrlFromClient() {
+        val registry = HlsRelayResourceRegistry()
+        val upstreamUri = URI("https://cdn.example.test/video/segment.ts?sig=secret")
+        val resourceId = registry.register(upstreamUri)
+        val payload = "segment bytes".toByteArray()
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { uri, headers ->
+                assertEquals(upstreamUri, uri)
+                assertTrue(headers["Authorization"] == null)
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "video/mp2t",
+                    payload.size.toLong(),
+                    emptyMap(),
+                    ByteArrayInputStream(payload)
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(200, connection.responseCode)
+                assertEquals("segment bytes", connection.inputStream.bufferedReader().readText())
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+    @Test
+    fun rewritesPlaylistReferencesToOpaqueLocalResourceIds() {
+        val registry = HlsRelayResourceRegistry()
+        val playlistUri = URI("https://cdn.example.test/live/index.m3u8")
+        val playlist = "#EXTM3U\nsegment.ts?token=secret\n".toByteArray()
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    playlist.size.toLong(),
+                    emptyMap(),
+                    ByteArrayInputStream(playlist)
+                )
+            },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+        val playlistId = registry.register(playlistUri)
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(playlistId)).openConnection() as HttpURLConnection
+            val rewritten = try {
+                connection.inputStream.bufferedReader().readText()
+            } finally {
+                connection.disconnect()
+            }
+
+            assertTrue(rewritten.contains("http://127.0.0.1:${server.listeningPort}/"))
+            assertTrue(!rewritten.contains("token=secret"))
+            assertEquals(2, registry.size)
+        } finally {
+            server.closeRelay()
+        }
+    }
+}
