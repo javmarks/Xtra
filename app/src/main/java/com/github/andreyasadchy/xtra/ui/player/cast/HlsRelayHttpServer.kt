@@ -38,13 +38,25 @@ internal class HlsRelayHttpServer(
         override fun close() = body.close()
     }
 
+    init {
+        require(sessionToken.matches(Regex("[0-9a-f]{32}"))) {
+            "Relay session token must be 128-bit lowercase hexadecimal"
+        }
+    }
+
     override fun serve(session: IHTTPSession): Response {
         if (session.method != Method.GET) {
             return textResponse(Response.Status.METHOD_NOT_ALLOWED, "GET required")
         }
 
-        val parts = session.uri.split('/').filter { it.isNotEmpty() }
-        if (parts.size != 2 || parts[0] != sessionToken) {
+        // Accept only the exact two-token route. Filtering empty path components would
+        // otherwise make duplicate or trailing slashes equivalent to a valid resource URL.
+        val path = session.uri
+        if (!path.matches(Regex("/[0-9a-f]{32}/[0-9a-f]{32}"))) {
+            return textResponse(Response.Status.NOT_FOUND, "Not found")
+        }
+        val parts = path.substring(1).split('/')
+        if (parts[0] != sessionToken) {
             return textResponse(Response.Status.NOT_FOUND, "Not found")
         }
 
