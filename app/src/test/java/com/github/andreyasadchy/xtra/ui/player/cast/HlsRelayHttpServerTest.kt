@@ -253,4 +253,73 @@ class HlsRelayHttpServerTest {
     }
 
 
+
+    @Test
+    fun rejectsUnknownSessionAndResourceIdsWithoutFetchingUpstream() {
+        val registry = HlsRelayResourceRegistry()
+        var fetchCount = 0
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                fetchCount++
+                throw AssertionError("Unregistered resource must never reach upstream")
+            },
+            { "http://127.0.0.1:${server.listeningPort}" },
+            sessionToken = "0123456789abcdef0123456789abcdef"
+        )
+        try {
+            server.start(5_000, false)
+            val wrongSession = URL("http://127.0.0.1:${server.listeningPort}/ffffffffffffffffffffffffffffffff/anything")
+                .openConnection() as HttpURLConnection
+            try {
+                assertEquals(404, wrongSession.responseCode)
+            } finally {
+                wrongSession.disconnect()
+            }
+
+            val unknownResource = URL("http://127.0.0.1:${server.listeningPort}/0123456789abcdef0123456789abcdef/not-registered")
+                .openConnection() as HttpURLConnection
+            try {
+                assertEquals(404, unknownResource.responseCode)
+            } finally {
+                unknownResource.disconnect()
+            }
+            assertEquals(0, fetchCount)
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+    @Test
+    fun rejectsNonGetMethodsBeforeResolvingResources() {
+        val registry = HlsRelayResourceRegistry()
+        var fetchCount = 0
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                fetchCount++
+                throw AssertionError("Non-GET method must not reach upstream")
+            },
+            { "http://127.0.0.1:${server.listeningPort}" },
+            sessionToken = "0123456789abcdef0123456789abcdef"
+        )
+        try {
+            server.start(5_000, false)
+            val connection = URL("http://127.0.0.1:${server.listeningPort}/0123456789abcdef0123456789abcdef/resource")
+                .openConnection() as HttpURLConnection
+            connection.requestMethod = "HEAD"
+            try {
+                assertEquals(405, connection.responseCode)
+            } finally {
+                connection.disconnect()
+            }
+            assertEquals(0, fetchCount)
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+
 }
