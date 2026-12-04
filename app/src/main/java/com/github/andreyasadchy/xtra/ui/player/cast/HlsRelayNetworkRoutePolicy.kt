@@ -24,12 +24,14 @@ internal object HlsRelayNetworkRoutePolicy {
     fun classifyPlaybackRoute(
         networkLibrary: String,
         okhttpLibrary: String,
+        cronetLibrary: String,
+        httpEngineLibrary: String,
         customProxyActive: Boolean,
         streamProxyActive: Boolean
     ): HlsRelayPlaybackRoute = when {
         networkLibrary != okhttpLibrary -> when (networkLibrary) {
-            "cronet" -> HlsRelayPlaybackRoute.CRONET
-            "http_engine" -> HlsRelayPlaybackRoute.HTTP_ENGINE
+            cronetLibrary -> HlsRelayPlaybackRoute.CRONET
+            httpEngineLibrary -> HlsRelayPlaybackRoute.HTTP_ENGINE
             else -> HlsRelayPlaybackRoute.UNKNOWN
         }
         streamProxyActive -> HlsRelayPlaybackRoute.STREAM_PROXY
