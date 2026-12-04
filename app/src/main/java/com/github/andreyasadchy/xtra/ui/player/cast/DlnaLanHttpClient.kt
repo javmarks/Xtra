@@ -58,29 +58,34 @@ internal object DlnaLanHttpClient {
             (uri.rawQuery?.let { "?$it" } ?: "")
         require(path.startsWith("/") && path.all { it.code in 0x21..0x7e })
 
+        val requestHeaders = linkedMapOf(
+            "Host" to if (port == 80) host else "$host:$port",
+            "Connection" to "close",
+            "Accept" to "*/*"
+        )
+        val seenHeaderNames = requestHeaders.keys.mapTo(mutableSetOf()) { it.lowercase() }
+        headers.forEach { (name, value) ->
+            require(name.matches(Regex("[A-Za-z0-9-]{1,64}")))
+            require(!name.equals("Host", true) &&
+                !name.equals("Connection", true) &&
+                !name.equals("Content-Length", true) &&
+                !name.equals("Transfer-Encoding", true)
+            ) { "Reserved LAN HTTP header" }
+            require(seenHeaderNames.add(name.lowercase())) { "Duplicate LAN HTTP request header" }
+            require(value.length <= 4096 && value.none { it.code < 0x20 || it.code == 0x7f }) {
+                "Invalid LAN HTTP header value"
+            }
+            requestHeaders[name] = value
+        }
+        if (method == "POST") {
+            requestHeaders["Content-Length"] = body.size.toString()
+        }
+
         Socket().use { socket ->
             socket.connect(InetSocketAddress(InetAddress.getByName(host), port), connectTimeoutMs)
             socket.soTimeout = readTimeoutMs
             socket.tcpNoDelay = true
             val output = socket.getOutputStream()
-            val requestHeaders = linkedMapOf(
-                "Host" to if (port == 80) host else "$host:$port",
-                "Connection" to "close",
-                "Accept" to "*/*"
-            )
-            headers.forEach { (name, value) ->
-                require(name.matches(Regex("[A-Za-z0-9-]{1,64}")))
-                require(!name.equals("Host", true) &&
-                    !name.equals("Connection", true) &&
-                    !name.equals("Content-Length", true) &&
-                    !name.equals("Transfer-Encoding", true)
-                ) { "Reserved LAN HTTP header" }
-                require(value.length <= 4096 && !value.contains('\r') && !value.contains('\n'))
-                requestHeaders[name] = value
-            }
-            if (method == "POST") {
-                requestHeaders["Content-Length"] = body.size.toString()
-            }
             val head = buildString {
                 append(method).append(' ').append(path).append(" HTTP/1.1\r\n")
                 requestHeaders.forEach { (name, value) ->
