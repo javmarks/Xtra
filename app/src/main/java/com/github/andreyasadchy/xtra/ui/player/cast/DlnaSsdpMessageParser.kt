@@ -39,8 +39,9 @@ internal object DlnaSsdpMessageParser {
             return null
         }
         val lines = text.split("\r\n")
-        if (!lines.firstOrNull().orEmpty().startsWith("HTTP/1.1 200") &&
-            !lines.firstOrNull().orEmpty().startsWith("HTTP/1.0 200")
+        val statusLine = lines.firstOrNull().orEmpty()
+        if (statusLine != "HTTP/1.1 200" && !statusLine.startsWith("HTTP/1.1 200 ") &&
+            statusLine != "HTTP/1.0 200" && !statusLine.startsWith("HTTP/1.0 200 ")
         ) return null
 
         val headers = LinkedHashMap<String, String>()
@@ -65,7 +66,7 @@ internal object DlnaSsdpMessageParser {
             location.userInfo != null ||
             location.query != null ||
             location.fragment != null ||
-            location.port !in -1..65535 ||
+            (location.port != -1 && location.port !in 1..65535) ||
             location.path.isNullOrEmpty()
         ) return null
 
