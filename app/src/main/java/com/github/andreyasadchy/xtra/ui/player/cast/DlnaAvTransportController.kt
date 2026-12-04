@@ -21,10 +21,10 @@ internal class DlnaAvTransportController(
         if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return false
         if (!HlsRelayMediaUrlPolicy.isAllowed(mediaUrl, relayBaseUrl)) return false
         val mediaUri = try { URI(mediaUrl) } catch (_: Exception) { return false }
-        if (!send(endpoint, "SetAVTransportURI", DlnaSoapMessageBuilder.setUri(mediaUri.toString(), title))) {
+        if (send(endpoint, "SetAVTransportURI", DlnaSoapMessageBuilder.setUri(mediaUri.toString(), title)) == null) {
             return false
         }
-        return send(endpoint, "Play", DlnaSoapMessageBuilder.play())
+        return send(endpoint, "Play", DlnaSoapMessageBuilder.play()) != null
     }
 
     @Synchronized
