@@ -1,0 +1,64 @@
+package com.github.andreyasadchy.xtra.ui.player.cast
+
+import okhttp3.Call
+import okhttp3.Request
+import java.io.IOException
+import java.net.URI
+
+/**
+ * Executes registered HLS resource requests with an injected OkHttp Call.Factory.
+ *
+ * The caller must inject a client configured for the same network/proxy route that Xtra
+ * selected for this playback session. Do not pass Xtra's BODY-logging client in debug builds.
+ */
+internal class OkHttpHlsRelayUpstreamFetcher(
+    private val callFactory: Call.Factory,
+    private val userAgent: String? = null
+) : HlsRelayHttpServer.UpstreamFetcher {
+
+    @Throws(IOException::class)
+    override fun fetch(
+        uri: URI,
+        requestHeaders: Map<String, String>
+    ): HlsRelayHttpServer.UpstreamResponse {
+        require(uri.scheme.equals("https", ignoreCase = true) ||
+            uri.scheme.equals("http", ignoreCase = true))
+        require(uri.host != null && uri.userInfo == null)
+
+        val request = Request.Builder()
+            .url(uri.toASCIIString())
+            .apply {
+                userAgent?.takeIf { it.isNotBlank() }?.let { header("User-Agent", it) }
+                requestHeaders.forEach { (name, value) ->
+                    // The request header map is already allowlisted; retain a second
+                    // defensive boundary at the network adapter.
+                    when (name.lowercase()) {
+                        "range", "if-range", "accept", "accept-encoding" -> header(name, value)
+                    }
+                }
+            }
+            .get()
+            .build()
+
+        val response = callFactory.newCall(request).execute()
+        val body = response.body
+        if (body == null) {
+            response.close()
+            throw IOException("Upstream response has no body")
+        }
+
+        val responseHeaders = linkedMapOf<String, String>()
+        for (name in listOf("Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Expires")) {
+            response.header(name)?.let { responseHeaders[name] = it }
+        }
+
+        return HlsRelayHttpServer.UpstreamResponse(
+            statusCode = response.code,
+            reason = response.message,
+            contentType = body.contentType()?.toString(),
+            contentLength = body.contentLength(),
+            headers = responseHeaders,
+            body = body.byteStream()
+        )
+    }
+}
