@@ -2437,8 +2437,12 @@ class ExoPlayerService : BasePlaybackService() {
     internal suspend fun seekCastingBySeconds(deltaSeconds: Long): Boolean {
         val controller = synchronized(this) { hlsRelayController } ?: return false
         return withContext(Dispatchers.IO) {
-            val current = controller.getPositionInfo()?.positionMs ?: return@withContext false
-            val target = (current / 1000L + deltaSeconds).coerceAtLeast(0L)
+            val playback = controller.getPositionInfo() ?: return@withContext false
+            val current = playback.positionMs ?: return@withContext false
+            var target = (current / 1000L + deltaSeconds).coerceAtLeast(0L)
+            playback.durationMs?.let { duration ->
+                target = target.coerceAtMost(duration / 1000L)
+            }
             controller.seekToSeconds(target)
         }
     }
@@ -2447,7 +2451,9 @@ class ExoPlayerService : BasePlaybackService() {
         val controller = synchronized(this) { hlsRelayController } ?: return false
         if (positionMs < 0) return false
         return withContext(Dispatchers.IO) {
-            controller.seekToSeconds(positionMs / 1000L)
+            val duration = controller.getPositionInfo()?.durationMs
+            val boundedPosition = duration?.let { positionMs.coerceAtMost(it) } ?: positionMs
+            controller.seekToSeconds(boundedPosition / 1000L)
         }
     }
 
