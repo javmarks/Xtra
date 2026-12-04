@@ -630,12 +630,13 @@ class ExoPlayerService : BasePlaybackService() {
                         updateSavedPosition()
                         if (stopServiceTimer == null && serviceListener == null) {
                             stopServiceTimer = Timer().apply {
-                                schedule(600000) {
-                                    Handler(Looper.getMainLooper()).post {
-                                        stopSelf()
+                                    schedule(600000) {
+                                        Handler(Looper.getMainLooper()).post {
+                                            stopServiceTimer = null
+                                            if (!isCasting()) stopSelf()
+                                        }
                                     }
                                 }
-                            }
                         }
                     }
                 }
@@ -3041,12 +3042,13 @@ class ExoPlayerService : BasePlaybackService() {
         if (start) {
             if (stopServiceTimer == null && player?.isPlaying == false) {
                 stopServiceTimer = Timer().apply {
-                    schedule(600000) {
-                        Handler(Looper.getMainLooper()).post {
-                            stopSelf()
-                        }
-                    }
-                }
+                                    schedule(600000) {
+                                        Handler(Looper.getMainLooper()).post {
+                                            stopServiceTimer = null
+                                            if (!isCasting()) stopSelf()
+                                        }
+                                    }
+                                }
             }
         } else {
             stopServiceTimer?.cancel()
