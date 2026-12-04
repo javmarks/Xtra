@@ -56,4 +56,33 @@ class DlnaSsdpTest {
         assertNull(DlnaSsdp.parseResponse(headers + "LOCATION: http://user@192.168.1.2/device.xml\r\n\r\n"))
         assertNull(DlnaSsdp.parseResponse(headers + "LOCATION: https://192.168.1.2/device.xml\r\n\r\n"))
     }
+
+    @Test
+    fun rejectsMalformedStatusLineAndInvalidExplicitPort() {
+        val prefix = "ST: ${DlnaSsdp.SEARCH_TARGET}\r\nUSN: uuid:renderer\r\n"
+        assertNull(
+            DlnaSsdp.parseResponse(
+                "HTTP/1.1 2000 OK\r\nLOCATION: http://192.168.1.40/device.xml\r\n" +
+                    prefix + "\r\n"
+            )
+        )
+        assertNull(
+            DlnaSsdp.parseResponse(
+                "HTTP/1.1 200 OK\r\nLOCATION: http://192.168.1.40:0/device.xml\r\n" +
+                    prefix + "\r\n"
+            )
+        )
+    }
+
+    @Test
+    fun rejectsControlCharactersInUniqueServiceName() {
+        assertNull(
+            DlnaSsdp.parseResponse(
+                "HTTP/1.1 200 OK\r\n" +
+                    "LOCATION: http://192.168.1.40/device.xml\r\n" +
+                    "ST: ${DlnaSsdp.SEARCH_TARGET}\r\n" +
+                    "USN: uuid:renderer\\u0001bad\r\n\r\n"
+            )
+        )
+    }
 }
