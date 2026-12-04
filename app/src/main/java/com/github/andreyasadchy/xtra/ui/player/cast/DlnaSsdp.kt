@@ -34,11 +34,11 @@ internal object DlnaSsdp {
         // SSDP responses are small UDP HTTP messages. Require canonical CRLF framing
         // and cap the decoded packet before parsing any untrusted header values.
         if (packet.length !in 1..MAX_RESPONSE_CHARS ||
-            !packet.endsWith("\\r\\n\\r\\n") ||
-            packet.replace("\\r\\n", "").any { it == '\\r' || it == '\\n' }
+            !packet.endsWith("\r\n\r\n") ||
+            packet.replace("\r\n", "").any { it == '\r' || it == '\n' }
         ) return null
-        val lines = packet.split("\\r\\n")
-        if (!Regex("""^HTTP/1\\.[01] 200(?: .*)?$""").matches(lines.firstOrNull().orEmpty())) {
+        val lines = packet.split("\r\n")
+        if (!Regex("""^HTTP/1\.[01] 200(?: .*)?$""").matches(lines.firstOrNull().orEmpty())) {
             return null
         }
 
