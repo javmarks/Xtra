@@ -4,7 +4,6 @@ import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.URI
-import java.net.URLEncoder
 
 /**
  * Minimal synchronous AVTransport client. Invoke on Dispatchers.IO.
