@@ -3,7 +3,7 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 import android.content.Context
 import android.net.wifi.WifiManager
 import java.net.DatagramPacket
-import java.net.DatagramSocket
+import java.net.MulticastSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -45,7 +45,7 @@ internal class DlnaRendererDiscovery(context: Context) {
 
         val found = linkedMapOf<String, DlnaSsdp.Response>()
         try {
-            DatagramSocket(null).use { socket ->
+            MulticastSocket(null).use { socket ->
                 socket.reuseAddress = true
                 socket.bind(InetSocketAddress(localAddress, 0))
                 socket.soTimeout = 250
