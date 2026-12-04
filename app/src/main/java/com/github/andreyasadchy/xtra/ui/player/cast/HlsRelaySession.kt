@@ -52,6 +52,18 @@ internal class HlsRelaySession(
     @Synchronized
     fun currentPlaylistUrl(): String? = rootPlaylistUrl
 
+    /** The local HTTP authority used by renderer-facing media URLs. */
+    @Synchronized
+    fun relayBaseUrl(): URI? {
+        val playlist = rootPlaylistUrl?.let { try { URI(it) } catch (_: Exception) { null } }
+            ?: return null
+        return try {
+            URI(playlist.scheme, playlist.userInfo, playlist.host, playlist.port, null, null, null)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     @Synchronized
     override fun close() {
         if (!started) return
