@@ -79,7 +79,7 @@ internal class HlsRelayHttpServer(
                     upstreamUri.toString()
                 ) { remoteUri ->
                     val resourceId = registry.register(remoteUri)
-                    "${advertisedBaseUrl().trimEnd('/')}/$sessionToken/$resourceId"
+                    "${validatedAdvertisedBaseUrl()}/$sessionToken/$resourceId"
                 }
                 val rewrittenBytes = rewritten.toByteArray(Charsets.UTF_8)
                 body = ByteArrayInputStream(rewrittenBytes)
@@ -116,7 +116,27 @@ internal class HlsRelayHttpServer(
 
     fun resourceUrl(resourceId: String): String {
         check(isAlive) { "Relay server must be started before creating resource URLs" }
-        return "${advertisedBaseUrl().trimEnd('/')}/$sessionToken/$resourceId"
+        return "${validatedAdvertisedBaseUrl()}/$sessionToken/$resourceId"
+    }
+
+    private fun validatedAdvertisedBaseUrl(): String {
+        val raw = advertisedBaseUrl().trim().trimEnd('/')
+        val uri = try { URI(raw) } catch (e: Exception) {
+            throw IllegalStateException("Invalid relay LAN address", e)
+        }
+        val host = uri.host?.lowercase()
+        check(uri.scheme.equals("http", ignoreCase = true) &&
+            !host.isNullOrBlank() &&
+            uri.userInfo == null &&
+            uri.query == null &&
+            uri.fragment == null &&
+            uri.port in -1..65535 &&
+            host != "0.0.0.0" &&
+            host != "localhost" &&
+            host != "127.0.0.1" &&
+            host != "::1"
+        ) { "Relay must advertise a reachable LAN HTTP address" }
+        return raw
     }
 
     fun closeRelay() {
