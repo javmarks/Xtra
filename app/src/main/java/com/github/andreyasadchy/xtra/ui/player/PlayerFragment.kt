@@ -197,8 +197,15 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     open fun showPlaylistTags(mediaPlaylist: Boolean) {}
     open fun showVodDiagnostics() {}
     open fun isCasting(): Boolean = false
+    open fun supportsCasting(): Boolean = false
     open fun castToDevice() {}
     open fun stopCasting() {}
+
+    protected fun updateCastingButton() {
+        _binding?.playerControls?.cast?.contentDescription = getString(
+            if (isCasting()) R.string.stop_casting else R.string.cast_to_tv
+        )
+    }
     open fun changeQuality(selectedQuality: VideoQuality?) {}
     open fun startAudioOnly() {}
     open fun close(deleteStates: Boolean = true) {}
@@ -758,6 +765,17 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 changeQuality(playbackService?.previousQuality)
             }
             with(playerControls) {
+                if (supportsCasting() &&
+                    (playbackService?.type == BasePlaybackService.STREAM ||
+                        playbackService?.type == BasePlaybackService.VIDEO)
+                ) {
+                    cast.visibility = View.VISIBLE
+                    updateCastingButton()
+                    cast.setOnClickListener {
+                        showController(force = true)
+                        if (isCasting()) stopCasting() else castToDevice()
+                    }
+                }
                 val channelLogin = playbackService?.channelLogin
                 val channelName = playbackService?.channelName
                 val displayName = if (channelLogin != null && !channelLogin.equals(channelName, true)) {
