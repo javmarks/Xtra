@@ -43,7 +43,10 @@ internal object DlnaSsdp {
                 val name = line.substring(0, separator).trim().lowercase()
                 val value = line.substring(separator + 1).trim()
                 if (name.isNotEmpty() && value.isNotEmpty() && value.length <= 2048) {
-                    headers.putIfAbsent(name, value)
+                    // Duplicate LOCATION/ST/USN fields are ambiguous; reject the packet
+                    // rather than allowing an attacker to choose parser-dependent values.
+                    if (headers.containsKey(name)) return null
+                    headers[name] = value
                 }
             }
         }
