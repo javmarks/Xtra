@@ -64,6 +64,18 @@ class DlnaDeviceDescriptionFetcherTest {
         assertNull(device?.avTransportControlUrl)
     }
 
+    @Test
+    fun rejectsOversizedDescriptionBeforeParsing() {
+        val xml = ByteArray(512 * 1024 + 1) { 32 }
+        assertNull(DlnaDeviceDescriptionFetcher.parse(xml, baseUrl))
+    }
+
+    @Test(expected = Exception::class)
+    fun rejectsExcessivelyDeepXml() {
+        val xml = ("<a>".repeat(65) + "x" + "</a>".repeat(65)).toByteArray()
+        DlnaDeviceDescriptionFetcher.parse(xml, baseUrl)
+    }
+
     @Test(expected = Exception::class)
     fun rejectsDoctypeAndEntityDeclarations() {
         val xml = """
