@@ -30,7 +30,7 @@ internal object DlnaSsdp {
      * Parse a response without fetching LOCATION. Only plain HTTP URLs on private IPv4
      * hosts are accepted; fetching device descriptions is a separate, bounded operation.
      */
-    fun parseResponse(packet: String): Response? {
+    fun parseResponse(packet: String, sourceAddress: Inet4Address? = null): Response? {
         val lines = packet.replace("\r\n", "\n").split('\n')
         if (!lines.firstOrNull().orEmpty().startsWith("HTTP/1.1 200") &&
             !lines.firstOrNull().orEmpty().startsWith("HTTP/1.0 200")
@@ -59,12 +59,18 @@ internal object DlnaSsdp {
             location.fragment != null
         ) return null
 
+        // LOCATION must contain a numeric private IPv4 address. Never trigger DNS
+        // resolution from an untrusted multicast response.
+        if (!host.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) return null
         val address = try { InetAddress.getByName(host) } catch (_: Exception) { return null }
         if (address !is Inet4Address || !address.isSiteLocalAddress ||
-            address.isLoopbackAddress || address.isLinkLocalAddress || address.isAnyLocalAddress
+            address.isLoopbackAddress || address.isLinkLocalAddress || address.isAnyLocalAddress ||
+            address.hostAddress != host ||
+            (sourceAddress != null && sourceAddress.hostAddress != address.hostAddress)
         ) return null
 
         val st = headers["st"] ?: return null
+        if (!st.equals(SEARCH_TARGET, ignoreCase = true)) return null
         val usn = headers["usn"] ?: return null
         return Response(location, st, usn)
     }
