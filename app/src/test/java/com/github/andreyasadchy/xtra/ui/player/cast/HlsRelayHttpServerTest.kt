@@ -292,6 +292,45 @@ class HlsRelayHttpServerTest {
     }
 
     @Test
+    fun rejectsNonCanonicalResourcePathsWithoutFetchingUpstream() {
+        val registry = HlsRelayResourceRegistry()
+        var fetchCount = 0
+        val sessionToken = "0123456789abcdef0123456789abcdef"
+        val resourceId = registry.register(URI("https://cdn.example.test/live/segment.ts"))
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ ->
+                fetchCount++
+                throw AssertionError("Non-canonical path must not reach upstream")
+            },
+            { "http://127.0.0.1:${server.listeningPort}" },
+            sessionToken = sessionToken
+        )
+
+        try {
+            server.start(5_000, false)
+            listOf(
+                "/$sessionToken//$resourceId",
+                "/$sessionToken/$resourceId/",
+                "/$sessionToken/$resourceId/extra",
+                "/${sessionToken.uppercase()}/$resourceId"
+            ).forEach { path ->
+                val connection = URL("http://127.0.0.1:${server.listeningPort}$path")
+                    .openConnection() as HttpURLConnection
+                try {
+                    assertEquals(404, connection.responseCode)
+                } finally {
+                    connection.disconnect()
+                }
+            }
+            assertEquals(0, fetchCount)
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+    @Test
     fun rejectsNonGetMethodsBeforeResolvingResources() {
         val registry = HlsRelayResourceRegistry()
         var fetchCount = 0
