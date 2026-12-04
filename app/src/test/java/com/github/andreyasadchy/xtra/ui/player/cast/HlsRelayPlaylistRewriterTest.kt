@@ -84,6 +84,18 @@ class HlsRelayPlaylistRewriterTest {
         assertEquals("#EXTM3U\r\n  /relay/segment  \r\n", rewritten)
     }
 
+
+    @Test
+    fun preservesWhitespaceOnlyLinesWithoutAttemptingToRewriteThem() {
+        val playlist = "#EXTM3U\\n    \\t  \\nsegment.ts\\n"
+        val rewritten = HlsRelayPlaylistRewriter.rewrite(
+            playlist,
+            "https://cdn.example/live/index.m3u8"
+        ) { "/relay/segment" }
+
+        assertEquals("#EXTM3U\\n    \\t  \\n/relay/segment\\n", rewritten)
+    }
+
     @Test
     fun resolvesQueryOnlyReferencesAgainstCurrentPlaylistPath() {
         val rewritten = HlsRelayPlaylistRewriter.rewrite(
