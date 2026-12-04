@@ -93,7 +93,8 @@ internal class OkHttpHlsRelayUpstreamFetcher(
             contentType = body.contentType()?.toString(),
             contentLength = body.contentLength(),
             headers = responseHeaders,
-            body = body.byteStream()
+            body = body.byteStream(),
+            effectiveUri = URI(response.request.url.toString())
         )
     }
 }
