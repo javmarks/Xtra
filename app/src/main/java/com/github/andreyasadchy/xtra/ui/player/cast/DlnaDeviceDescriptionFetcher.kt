@@ -1,8 +1,5 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
-import java.io.BufferedInputStream
-import java.io.ByteArrayInputStream
-import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.URI
@@ -31,51 +28,22 @@ internal object DlnaDeviceDescriptionFetcher {
             readTimeoutMs !in 1..MAX_FETCH_TIMEOUT_MS
         ) return null
         val descriptionUrl = response.location
-        val host = descriptionUrl.host ?: return null
-        if (!isPrivateNumericIpv4(host)) return null
-
-        val connection = try {
-            (descriptionUrl.toURL().openConnection() as? HttpURLConnection) ?: return null
-        } catch (_: Exception) {
-            return null
-        }
-
         return try {
-            connection.instanceFollowRedirects = false
-            connection.requestMethod = "GET"
-            connection.connectTimeout = connectTimeoutMs
-            connection.readTimeout = readTimeoutMs
-            connection.setRequestProperty("Accept", "text/xml, application/xml")
-            connection.connect()
-
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-            val contentType = connection.contentType.orEmpty().lowercase()
+            val result = DlnaLanHttpClient.get(
+                descriptionUrl,
+                connectTimeoutMs,
+                readTimeoutMs,
+                MAX_DESCRIPTION_BYTES
+            )
+            if (result.statusCode != 200) return null
+            val contentType = result.header("content-type").orEmpty().lowercase()
             if (contentType.isNotEmpty() &&
                 !contentType.contains("xml") &&
                 !contentType.contains("text/plain")
             ) return null
-            val length = connection.contentLengthLong
-            if (length > MAX_DESCRIPTION_BYTES) return null
-
-            val descriptionBytes = BufferedInputStream(connection.inputStream).use {
-                readBounded(it, MAX_DESCRIPTION_BYTES) ?: return null
-            }
-            parse(descriptionBytes, descriptionUrl)
+            parse(result.body, descriptionUrl)
         } catch (_: Exception) {
             null
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray? {
-        val output = java.io.ByteArrayOutputStream(minOf(limit, 16 * 1024))
-        val buffer = ByteArray(8 * 1024)
-        while (true) {
-            val count = input.read(buffer)
-            if (count == -1) return output.toByteArray()
-            if (output.size() + count > limit) return null
-            output.write(buffer, 0, count)
         }
     }
 
