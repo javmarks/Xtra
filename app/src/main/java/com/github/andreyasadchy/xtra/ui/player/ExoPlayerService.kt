@@ -2404,6 +2404,13 @@ class ExoPlayerService : BasePlaybackService() {
             }
             return true
         } catch (error: Exception) {
+            // If setup failed after publishing the session, unwind the service state
+            // and restore local playback/volume instead of leaving a dead cast active.
+            withContext(Dispatchers.Main) {
+                if (synchronized(this@ExoPlayerService) { hlsRelaySession === relay }) {
+                    closeCastingSession()
+                }
+            }
             relay.close()
             throw error
         }
