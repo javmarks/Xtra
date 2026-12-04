@@ -57,6 +57,46 @@ class HlsRelaySessionTest {
         assertNull(session.relayBaseUrl())
     }
 
+    @Test
+    fun failedAddressAdvertisementClosesPartialSessionAndAllowsRetry() {
+        val playlist = "#EXTM3U\\n#EXT-X-ENDLIST\\n".toByteArray()
+        var addressAvailable = false
+        val session = HlsRelaySession(
+            upstream = { _, _ ->
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    playlist.size.toLong(),
+                    emptyMap(),
+                    ByteArrayInputStream(playlist)
+                )
+            },
+            localAddress = {
+                if (addressAvailable) {
+                    InetAddress.getByName("192.168.1.20") as java.net.Inet4Address
+                } else {
+                    null
+                }
+            }
+        )
+
+        try {
+            assertThrows(IllegalStateException::class.java) {
+                session.start(URI("https://cdn.example.test/master.m3u8"))
+            }
+            assertNull(session.currentPlaylistUrl())
+            assertNull(session.relayBaseUrl())
+
+            addressAvailable = true
+            val retryUrl = session.start(URI("https://cdn.example.test/master.m3u8"))
+            assertTrue(retryUrl.startsWith("http://192.168.1.20:"))
+            assertNotNull(session.relayBaseUrl())
+        } finally {
+            session.close()
+        }
+    }
+
     @Test(expected = IllegalStateException::class)
     fun refusesToStartASecondTimeWithoutClosingFirstSession() {
         val session = HlsRelaySession(
