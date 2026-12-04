@@ -14,7 +14,8 @@ class DlnaSoapMessageBuilderTest {
         )
 
         assertTrue(request.contains("<u:SetAVTransportURI"))
-        assertTrue(request.contains("http://192.168.1.10:4321/session/abc?sig=a&amp;part=1"))
+        assertTrue(request.contains("<CurrentURI>http://192.168.1.10:4321/session/abc?sig=a&amp;part=1</CurrentURI>"))
+        assertTrue(request.contains("CurrentURIMetaData>") && request.contains("sig=a&amp;amp;part=1"))
         assertTrue(request.contains("Live &amp;lt;stream&amp;gt; &amp;amp; more"))
         assertTrue(request.contains("object.item.videoItem"))
         assertTrue(request.contains("application/vnd.apple.mpegurl"))
