@@ -207,8 +207,12 @@ internal object DlnaLanHttpClient {
         val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
         while (true) {
             val line = readLine(input, MAX_HEADER_BYTES)
-            val sizeText = line.substringBefore(';').trim()
-            val size = sizeText.toLongOrNull(16)
+            // Accept only the hexadecimal chunk-size token. Chunk extensions are
+            // unnecessary for UPnP responses and are rejected rather than parsed loosely.
+            if (!line.matches(Regex("[0-9A-Fa-f]{1,16}"))) {
+                throw IllegalStateException("Invalid chunk size")
+            }
+            val size = line.toLongOrNull(16)
                 ?: throw IllegalStateException("Invalid chunk size")
             if (size == 0L) {
                 // Consume optional trailer headers, bounded and validated like normal headers.
