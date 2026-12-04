@@ -33,7 +33,8 @@ internal class HlsRelayHttpServer(
         val contentType: String?,
         val contentLength: Long,
         val headers: Map<String, String>,
-        val body: InputStream
+        val body: InputStream,
+        val effectiveUri: URI? = null
     ) : AutoCloseable {
         override fun close() = body.close()
     }
@@ -76,21 +77,23 @@ internal class HlsRelayHttpServer(
             ?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
         // Only successful playlists are consumed and rewritten. Non-success responses,
         // including playlist 4xx/5xx bodies, must remain open for NanoHTTPD to transmit.
-        val rewritePlaylist = isPlaylist(upstreamUri, mimeType) &&
-            response.statusCode in 200..299
+        val effectiveUri = response.effectiveUri ?: upstreamUri
+        val rewritePlaylist = isPlaylist(upstreamUri, mimeType) ||
+            isPlaylist(effectiveUri, mimeType)
+        val shouldRewritePlaylist = rewritePlaylist && response.statusCode in 200..299
 
         var handedOffToNanoHttpd = false
         try {
             val body: InputStream
             val length: Long
             val responseMimeType: String
-            if (rewritePlaylist) {
+            if (shouldRewritePlaylist) {
                 val playlistBytes = readBounded(response.body, MAX_PLAYLIST_BYTES)
                     ?: return textResponse(RelayStatus(502, "Bad Gateway"), "Playlist exceeds size limit")
                 val playlistText = playlistBytes.toString(Charsets.UTF_8)
                 val rewritten = HlsRelayPlaylistRewriter.rewrite(
                     playlistText,
-                    upstreamUri.toString()
+                    effectiveUri.toString()
                 ) { remoteUri ->
                     val resourceId = registry.register(remoteUri)
                     "${advertisedBaseUrl().trimEnd('/')}/$sessionToken/$resourceId"
@@ -113,7 +116,7 @@ internal class HlsRelayHttpServer(
             }
             copySafeResponseHeaders(response.headers, relayResponse)
             relayResponse.addHeader("Cache-Control", "no-store")
-            handedOffToNanoHttpd = !rewritePlaylist
+            handedOffToNanoHttpd = !shouldRewritePlaylist
             return relayResponse
         } catch (_: Exception) {
             return textResponse(RelayStatus(502, "Bad Gateway"), "Unable to process upstream response")
@@ -122,7 +125,7 @@ internal class HlsRelayHttpServer(
             // For streamed bodies, ownership transfers only after the response is
             // successfully constructed and returned to NanoHTTPD. Close on every
             // earlier failure to avoid leaking the upstream OkHttp response.
-            if (rewritePlaylist || !handedOffToNanoHttpd) {
+            if (shouldRewritePlaylist || !handedOffToNanoHttpd) {
                 try { response.close() } catch (_: Exception) { }
             }
         }
