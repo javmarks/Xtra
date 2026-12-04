@@ -33,7 +33,7 @@ internal object HlsRelayPlaylistRewriter {
         // directly to the renderer.
         require(!playlist.lineSequence().any { line ->
             line.trimStart().startsWith("#EXT-X-DEFINE:", ignoreCase = true) ||
-                Regex("""\\{\\$[A-Za-z0-9_-]+}""").containsMatchIn(line)
+                Regex("""\{\$[A-Za-z0-9_-]+}""").containsMatchIn(line)
         }) { "HLS playlist variables are not supported by the relay" }
 
         val baseUri = URI(playlistUrl)
