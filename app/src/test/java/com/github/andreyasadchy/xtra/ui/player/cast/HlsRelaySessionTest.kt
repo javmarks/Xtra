@@ -1,0 +1,66 @@
+package com.github.andreyasadchy.xtra.ui.player.cast
+
+import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URI
+import java.net.URL
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HlsRelaySessionTest {
+
+    @Test
+    fun startsOneRelaySessionAndExposesOnlyItsLocalPlaylistUrl() {
+        val playlist = "#EXTM3U\n#EXT-X-ENDLIST\n".toByteArray()
+        val session = HlsRelaySession(
+            upstream = { uri, _ ->
+                assertEquals(URI("https://cdn.example.test/master.m3u8"), uri)
+                HlsRelayHttpServer.UpstreamResponse(
+                    200,
+                    "OK",
+                    "application/vnd.apple.mpegurl",
+                    playlist.size.toLong(),
+                    emptyMap(),
+                    ByteArrayInputStream(playlist)
+                )
+            },
+            localAddress = { InetAddress.getByName("127.0.0.1") as java.net.Inet4Address }
+        )
+
+        try {
+            val localUrl = session.start(URI("https://cdn.example.test/master.m3u8"))
+            assertTrue(localUrl.startsWith("http://127.0.0.1:"))
+            assertNotNull(session.currentPlaylistUrl())
+
+            val connection = URL(localUrl).openConnection() as HttpURLConnection
+            try {
+                assertEquals(200, connection.responseCode)
+                assertTrue(connection.inputStream.bufferedReader().readText().contains("#EXTM3U"))
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            session.close()
+        }
+
+        assertNull(session.currentPlaylistUrl())
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun refusesToStartASecondTimeWithoutClosingFirstSession() {
+        val session = HlsRelaySession(
+            upstream = { _, _ -> throw AssertionError("No request expected") },
+            localAddress = { InetAddress.getByName("127.0.0.1") as java.net.Inet4Address }
+        )
+        try {
+            session.start(URI("https://cdn.example.test/master.m3u8"))
+            session.start(URI("https://cdn.example.test/other.m3u8"))
+        } finally {
+            session.close()
+        }
+    }
+}
