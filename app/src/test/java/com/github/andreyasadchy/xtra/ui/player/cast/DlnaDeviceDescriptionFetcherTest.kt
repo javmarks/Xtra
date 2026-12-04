@@ -71,6 +71,12 @@ class DlnaDeviceDescriptionFetcherTest {
     }
 
     @Test(expected = Exception::class)
+    fun rejectsExcessiveXmlText() {
+        val xml = ("<root>" + "x".repeat(64 * 1024 + 1) + "</root>").toByteArray()
+        DlnaDeviceDescriptionFetcher.parse(xml, baseUrl)
+    }
+
+    @Test(expected = Exception::class)
     fun rejectsExcessivelyDeepXml() {
         val xml = ("<a>".repeat(65) + "x" + "</a>".repeat(65)).toByteArray()
         DlnaDeviceDescriptionFetcher.parse(xml, baseUrl)
