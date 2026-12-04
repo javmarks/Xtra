@@ -211,13 +211,30 @@ internal object DlnaLanHttpClient {
             val size = sizeText.toLongOrNull(16)
                 ?: throw IllegalStateException("Invalid chunk size")
             if (size == 0L) {
-                // Consume optional trailer headers, bounded by the same header budget.
+                // Consume optional trailer headers, bounded and validated like normal headers.
                 var total = 0
+                val trailerNames = mutableSetOf<String>()
                 while (true) {
                     val trailer = readLine(input, MAX_HEADER_BYTES - total)
                     total += trailer.length + 2
                     if (total > MAX_HEADER_BYTES) throw IllegalStateException("Chunk trailers too large")
                     if (trailer.isEmpty()) break
+                    val colon = trailer.indexOf(':')
+                    if (colon <= 0) throw IllegalStateException("Invalid chunk trailer")
+                    val name = trailer.substring(0, colon)
+                    if (!name.matches(Regex("""[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}"""))) {
+                        throw IllegalStateException("Invalid chunk trailer name")
+                    }
+                    val normalizedName = name.lowercase()
+                    if (normalizedName in FORBIDDEN_TRAILER_HEADERS ||
+                        !trailerNames.add(normalizedName)
+                    ) {
+                        throw IllegalStateException("Forbidden or duplicate chunk trailer")
+                    }
+                    val value = trailer.substring(colon + 1)
+                    if (value.any { it.code < 0x20 || it.code == 0x7f }) {
+                        throw IllegalStateException("Invalid chunk trailer value")
+                    }
                 }
                 return output.toByteArray()
             }
@@ -238,6 +255,9 @@ internal object DlnaLanHttpClient {
             !address.isAnyLocalAddress && address.hostAddress == host
     }
 
+    private val FORBIDDEN_TRAILER_HEADERS = setOf(
+        "content-length", "transfer-encoding", "host", "connection", "trailer"
+    )
     private const val MAX_TIMEOUT_MS = 5_000
     private const val MAX_HEADER_BYTES = 16 * 1024
     private const val MAX_BODY_BYTES = 2 * 1024 * 1024
