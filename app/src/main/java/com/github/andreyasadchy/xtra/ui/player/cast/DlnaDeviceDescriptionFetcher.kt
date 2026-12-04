@@ -1,6 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
-import java.net.Inet4Address
+import java.io.ByteArrayInputStream
 import java.net.InetAddress
 import java.net.URI
 import javax.xml.XMLConstants
