@@ -3092,6 +3092,8 @@ class ExoPlayerService : BasePlaybackService() {
                             // showing a stalled stream when the sleep timer expires.
                             lifecycleScope.launch {
                                 stopCasting()
+                                secondaryPlayer?.clearMediaItems()
+                                secondaryPlayer?.playWhenReady = false
                                 player?.clearMediaItems()
                                 player?.playWhenReady = false
                                 stopSelf()
