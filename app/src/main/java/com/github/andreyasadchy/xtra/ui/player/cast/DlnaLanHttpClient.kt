@@ -110,15 +110,24 @@ internal object DlnaLanHttpClient {
             }
             if (status in 300..399) throw IllegalStateException("LAN HTTP redirects are not allowed")
             val transferEncoding = responseHeaders["transfer-encoding"].orEmpty()
-            val contentLength = responseHeaders["content-length"]?.toLongOrNull()
+            require(transferEncoding.isEmpty() || transferEncoding.equals("chunked", true)) {
+                "Unsupported LAN HTTP transfer encoding"
+            }
+            val rawContentLength = responseHeaders["content-length"]
+            val contentLength = rawContentLength?.toLongOrNull()
+            require(rawContentLength == null || contentLength != null) {
+                "Invalid LAN HTTP content length"
+            }
+            require(transferEncoding.isEmpty() || contentLength == null) {
+                "Ambiguous LAN HTTP response framing"
+            }
+            require(contentLength == null || contentLength in 0..maxBodyBytes.toLong()) {
+                "LAN HTTP response too large"
+            }
             val responseBody = when {
-                transferEncoding.equals("chunked", true) ->
-                    readChunked(input, maxBodyBytes)
-                contentLength != null -> {
-                    require(contentLength in 0..maxBodyBytes.toLong()) { "LAN HTTP response too large" }
-                    readExactly(input, contentLength.toInt())
-                }
                 status == 204 || status == 304 -> ByteArray(0)
+                transferEncoding.equals("chunked", true) -> readChunked(input, maxBodyBytes)
+                contentLength != null -> readExactly(input, contentLength.toInt())
                 else -> readToEnd(input, maxBodyBytes)
             }
             return Response(status, responseHeaders, responseBody)
