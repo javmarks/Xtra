@@ -376,7 +376,7 @@ class ExoPlayerFragment : PlayerFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val renderers = withContext(Dispatchers.IO) {
-                    DlnaRendererRepository(appContext).discover().filter { it.canPlayMedia }
+                    DlnaRendererRepository(appContext).discover().filter { it.hasAvTransport }
                 }
                 if (view == null) return@launch
                 if (renderers.isEmpty()) {
