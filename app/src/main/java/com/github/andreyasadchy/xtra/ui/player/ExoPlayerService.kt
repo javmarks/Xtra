@@ -80,6 +80,11 @@ import com.github.andreyasadchy.xtra.util.MediaButtonReceiver
 import com.github.andreyasadchy.xtra.util.NetworkUtils
 import com.github.andreyasadchy.xtra.util.NetworkUtils.executeAsync
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
+import com.github.andreyasadchy.xtra.ui.player.cast.DlnaAvTransportController
+import com.github.andreyasadchy.xtra.ui.player.cast.DlnaRendererRepository
+import com.github.andreyasadchy.xtra.ui.player.cast.HlsRelayNetworkRoutePolicy
+import com.github.andreyasadchy.xtra.ui.player.cast.HlsRelaySession
+import com.github.andreyasadchy.xtra.ui.player.cast.OkHttpHlsRelayUpstreamFetcher
 import com.github.andreyasadchy.xtra.util.prefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +159,10 @@ class ExoPlayerService : BasePlaybackService() {
     private var videoSwapActive = false
     private var stopVideoSwap = false
     private var hidden = false
+
+    // Owned by the foreground playback service; closed when playback changes or stops.
+    private var hlsRelaySession: HlsRelaySession? = null
+    private var hlsRelayController: DlnaAvTransportController? = null
 
     private var backupQualities: List<String>? = null
     private var updateQualities = false
@@ -933,6 +942,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     private suspend fun loadStream(restorePauseState: Boolean = false, restart: Boolean = false) {
+        closeCastingSession()
         channelLogin?.let { channelLogin ->
             var streamProxy = if (useStreamProxy) {
                 streamProxyList?.getOrNull(currentStreamProxy).also {
@@ -1283,6 +1293,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     private suspend fun loadVideo(restorePauseState: Boolean = false) {
+        closeCastingSession()
         videoId?.let { videoId ->
             val playbackPosition = if (prefs().getBoolean(C.PLAYER_USE_VIDEO_POSITIONS, true)) {
                 videoId.toLongOrNull()?.let { xtraModule.playerRepository.getVideoPosition(it)?.position }
@@ -2324,7 +2335,74 @@ class ExoPlayerService : BasePlaybackService() {
         player?.pause()
     }
 
+    /**
+     * Starts direct HLS relay playback on a selected DLNA renderer.
+     * Must be called from Dispatchers.IO; renderer control and upstream requests are blocking.
+     * Only ordinary OkHttp playback without Xtra proxy routes is supported at this stage.
+     */
+    @Synchronized
+    fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
+        closeCastingSession()
+        val sourceUrl = playlistUrl?.takeIf { it.isNotBlank() } ?: return false
+        val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
+        val route = HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
+            networkLibrary = networkLibrary ?: C.OKHTTP,
+            okhttpLibrary = C.OKHTTP,
+            cronetLibrary = C.CRONET,
+            httpEngineLibrary = C.HTTP_ENGINE,
+            customProxyActive = useCustomProxy,
+            streamProxyActive = useStreamProxy
+        )
+        HlsRelayNetworkRoutePolicy.requireRelayCompatible(route)
+        require(type == STREAM || type == VIDEO) {
+            "Casting is currently available for HLS streams and VODs only"
+        }
+
+        val relay = HlsRelaySession(
+            upstream = OkHttpHlsRelayUpstreamFetcher(
+                callFactory = xtraModule.okHttpClient.value,
+                playbackRoute = route,
+                userAgent = Util.getUserAgent(this, "Xtra")
+            )
+        )
+        try {
+            val relayUrl = relay.start(URI(sourceUrl))
+            val relayBase = checkNotNull(relay.relayBaseUrl()) {
+                "Unable to determine the phone's local network address"
+            }
+            val controller = DlnaAvTransportController(renderer.device, relayBase)
+            if (!controller.setUriAndPlay(relayUrl, title ?: channelName ?: "Xtra")) {
+                relay.close()
+                return false
+            }
+            hlsRelaySession = relay
+            hlsRelayController = controller
+            return true
+        } catch (error: Exception) {
+            relay.close()
+            throw error
+        }
+    }
+
+    @Synchronized
+    fun stopCasting(): Boolean {
+        val stopped = try {
+            hlsRelayController?.stop() ?: false
+        } finally {
+            closeCastingSession()
+        }
+        return stopped
+    }
+
+    @Synchronized
+    private fun closeCastingSession() {
+        hlsRelayController = null
+        hlsRelaySession?.close()
+        hlsRelaySession = null
+    }
+
     fun stop() {
+        closeCastingSession()
         if (secondaryPlayer != null) {
             secondaryPlayer?.stop()
         }
@@ -3043,6 +3121,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     override fun onDestroy() {
+        closeCastingSession()
         sleepTimer?.cancel()
         sleepTimer = null
         savePositionTimer?.cancel()
