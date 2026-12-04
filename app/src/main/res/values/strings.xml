@@ -618,4 +618,9 @@
     <string name="watch_streaks_show">Show Twitch Watch Streak notifications</string>
     <string name="drops_inventory">Drops &amp; Rewards Inventory</string>
     <string name="drops_inventory_summary">View and claim available Twitch Drops and campaign rewards</string>
+    <string name="cast_to_tv">Cast to TV</string>
+    <string name="stop_casting">Stop casting</string>
+    <string name="no_dlna_renderers">No compatible TVs found on this network</string>
+    <string name="casting_started">Casting started</string>
+    <string name="casting_stopped">Casting stopped</string>
 </resources>
