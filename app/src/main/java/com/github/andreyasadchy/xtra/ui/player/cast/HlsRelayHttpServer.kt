@@ -68,7 +68,7 @@ internal class HlsRelayHttpServer(
             val responseMimeType: String
             if (isPlaylist && response.statusCode in 200..299) {
                 val playlistBytes = readBounded(response.body, MAX_PLAYLIST_BYTES)
-                    ?: return textResponse(Response.Status.BAD_GATEWAY, "Playlist exceeds size limit")
+                    ?: return textResponse(RelayStatus(502, "Bad Gateway"), "Playlist exceeds size limit")
                 val playlistText = playlistBytes.toString(Charsets.UTF_8)
                 val rewritten = HlsRelayPlaylistRewriter.rewrite(
                     playlistText,
@@ -97,7 +97,7 @@ internal class HlsRelayHttpServer(
             relayResponse.addHeader("Cache-Control", "no-store")
             return relayResponse
         } catch (_: Exception) {
-            return textResponse(Response.Status.BAD_GATEWAY, "Unable to process upstream response")
+            return textResponse(RelayStatus(502, "Bad Gateway"), "Unable to process upstream response")
         } finally {
             // Playlist bodies are consumed and closed here. Segment bodies remain owned by the
             // NanoHTTPD response stream and are closed by the HTTP server after transmission.
