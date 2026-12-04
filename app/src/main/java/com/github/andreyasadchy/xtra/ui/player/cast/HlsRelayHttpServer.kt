@@ -155,6 +155,16 @@ internal class HlsRelayHttpServer(
         while (true) {
             val count = input.read(buffer)
             if (count == -1) return output.toByteArray()
+            if (count == 0) {
+                // InputStream implementations should normally make progress for a
+                // non-empty buffer, but some wrappers can return zero. Fall back to
+                // a single-byte read so a broken wrapper cannot spin this request thread.
+                val singleByte = input.read()
+                if (singleByte == -1) return output.toByteArray()
+                if (output.size() >= maxBytes) return null
+                output.write(singleByte)
+                continue
+            }
             if (output.size() + count > maxBytes) return null
             output.write(buffer, 0, count)
         }
