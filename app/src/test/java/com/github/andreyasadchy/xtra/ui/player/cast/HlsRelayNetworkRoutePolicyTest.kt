@@ -47,4 +47,29 @@ class HlsRelayNetworkRoutePolicyTest {
             // Expected.
         }
     }
+
+    @Test
+    fun permitsOnlyDirectOkHttpPlaybackForRelay() {
+        HlsRelayNetworkRoutePolicy.requireRelayCompatible(HlsRelayPlaybackRoute.DIRECT_OKHTTP)
+    }
+
+    @Test
+    fun rejectsEveryPlaybackRouteThatCouldBeSilentlyBypassed() {
+        listOf(
+            HlsRelayPlaybackRoute.CUSTOM_PROXY,
+            HlsRelayPlaybackRoute.STREAM_PROXY,
+            HlsRelayPlaybackRoute.CRONET,
+            HlsRelayPlaybackRoute.HTTP_ENGINE,
+            HlsRelayPlaybackRoute.UNKNOWN
+        ).forEach { route ->
+            try {
+                HlsRelayNetworkRoutePolicy.requireRelayCompatible(route)
+                fail("Expected $route to be rejected")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+
+
 }
