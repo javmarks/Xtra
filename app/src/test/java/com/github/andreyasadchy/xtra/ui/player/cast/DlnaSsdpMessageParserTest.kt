@@ -91,19 +91,18 @@ class DlnaSsdpMessageParserTest {
         assertNull(DlnaSsdpMessageParser.parseResponse(
             response().replace(
                 "LOCATION:",
-                "MalformedHeader\\r\\nLOCATION:"
+                "MalformedHeader\r\nLOCATION:"
             ).toByteArray()
         ))
         assertNull(DlnaSsdpMessageParser.parseResponse(
             response().replace(
                 "LOCATION:",
-                "Bad Header: value\\r\\nLOCATION:"
+                "Bad Header: value\r\nLOCATION:"
             ).toByteArray()
         ))
         assertNull(DlnaSsdpMessageParser.parseResponse(
-            (response().removeSuffix("\\r\\n\\r\\n") +
-                "SERVER: bad\\u0001value\\r\\n\\r\\n").toByteArray()
+            (response().removeSuffix("\r\n\r\n") +
+                "SERVER: bad\u0001value\r\n\r\n").toByteArray()
         ))
     }
-
 }
