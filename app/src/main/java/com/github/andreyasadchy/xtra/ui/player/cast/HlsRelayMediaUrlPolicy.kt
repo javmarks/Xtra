@@ -23,7 +23,10 @@ internal object HlsRelayMediaUrlPolicy {
         if (!relayBaseUrl.scheme.equals("http", true) ||
             relayBaseUrl.userInfo != null ||
             relayBaseUrl.query != null ||
-            relayBaseUrl.fragment != null
+            relayBaseUrl.fragment != null ||
+            relayBaseUrl.rawPath.orEmpty().let { it.isNotEmpty() && it != "/" } ||
+            relayBaseUrl.port !in 1..65535 ||
+            media.port !in 1..65535
         ) return false
 
         val relayHost = relayBaseUrl.host ?: return false
