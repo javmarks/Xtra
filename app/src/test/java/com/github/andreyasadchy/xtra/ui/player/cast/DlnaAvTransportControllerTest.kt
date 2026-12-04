@@ -72,6 +72,27 @@ class DlnaAvTransportControllerTest {
     }
 
     @Test
+    fun sendsRemotePausePlayAndRelativeTimeSeekCommands() {
+        val endpoint = URI("http://192.168.1.30:1400/control")
+        val device = DlnaDeviceDescriptionFetcher.Device(
+            "TV", "uuid:test", URI("http://192.168.1.30:1400/description.xml"), endpoint
+        )
+        val requests = mutableListOf<Pair<String, String>>()
+        val controller = DlnaAvTransportController(device, URI("http://192.168.1.20:4321")) { _, headers, body ->
+            requests += headers["SOAPAction"].orEmpty() to body.toString(Charsets.UTF_8)
+            DlnaLanHttpClient.Response(200, emptyMap(), ByteArray(0))
+        }
+
+        assertTrue(controller.pause())
+        assertTrue(controller.play())
+        assertTrue(controller.seekToSeconds(3_661))
+        assertTrue(requests[0].first.contains("#Pause"))
+        assertTrue(requests[1].first.contains("#Play"))
+        assertTrue(requests[2].first.contains("#Seek"))
+        assertTrue(requests[2].second.contains("<Target>01:01:01</Target>"))
+    }
+
+    @Test
     fun queriesRendererTransportStateAndPosition() {
         val endpoint = URI("http://192.168.1.30:1400/control")
         val device = DlnaDeviceDescriptionFetcher.Device(
