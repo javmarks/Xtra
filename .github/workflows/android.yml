@@ -3,7 +3,7 @@ name: Build
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, dlna-cast-prototype ]
   workflow_dispatch:
 
 jobs:
