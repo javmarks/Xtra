@@ -16,8 +16,13 @@ import java.net.URI
  */
 internal class OkHttpHlsRelayUpstreamFetcher(
     callFactory: Call.Factory,
+    playbackRoute: HlsRelayPlaybackRoute,
     private val userAgent: String? = null
 ) : HlsRelayHttpServer.UpstreamFetcher {
+
+    init {
+        HlsRelayNetworkRoutePolicy.requireRelayCompatible(playbackRoute)
+    }
 
     private val sourceClient: OkHttpClient = callFactory as? OkHttpClient
         ?: throw IllegalArgumentException("Relay requires an OkHttpClient with enforceable DNS policy")
