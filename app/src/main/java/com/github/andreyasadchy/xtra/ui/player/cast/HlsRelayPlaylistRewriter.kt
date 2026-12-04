@@ -61,10 +61,10 @@ internal object HlsRelayPlaylistRewriter {
 
         val resolved = try {
             baseUri.resolve(URI(reference))
-        } catch (_: URISyntaxException) {
-            return reference
-        } catch (_: IllegalArgumentException) {
-            return reference
+        } catch (e: URISyntaxException) {
+            throw IllegalArgumentException("Invalid HLS resource URI", e)
+        } catch (e: IllegalArgumentException) {
+            throw IllegalArgumentException("Invalid HLS resource URI", e)
         }
 
         val scheme = resolved.scheme
