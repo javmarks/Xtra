@@ -48,13 +48,14 @@ internal object DlnaSsdpMessageParser {
         for (line in lines.drop(1)) {
             if (line.isEmpty()) break
             val separator = line.indexOf(':')
-            if (separator <= 0) continue
-            val name = line.substring(0, separator).trim().lowercase(Locale.ROOT)
+            if (separator <= 0) return null
+            val rawName = line.substring(0, separator)
+            if (!rawName.matches(Regex("[A-Za-z0-9!#$%&'*+.^_\u0060|~-]{1,64}"))) return null
+            val name = rawName.lowercase(Locale.ROOT)
             val value = line.substring(separator + 1).trim()
-            if (name.isNotEmpty() && value.isNotEmpty()) {
-                if (name in headers) return null
-                headers[name] = value
-            }
+            if (value.any { it.code < 0x20 || it.code == 0x7f }) return null
+            if (name in headers) return null
+            if (value.isNotEmpty()) headers[name] = value
         }
 
         val target = headers["st"] ?: return null
