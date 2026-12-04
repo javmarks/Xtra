@@ -1,6 +1,7 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
 import java.net.URI
+import java.net.URISyntaxException
 
 /**
  * Rewrites remote resource references in an HLS playlist to session-scoped local relay URLs.
@@ -53,18 +54,21 @@ internal object HlsRelayPlaylistRewriter {
     ): String {
         if (reference.isEmpty()) return reference
 
-        return try {
-            val resolved = baseUri.resolve(URI(reference))
-            val scheme = resolved.scheme
-            if (scheme.equals("http", ignoreCase = true) ||
-                scheme.equals("https", ignoreCase = true)
-            ) {
-                localUrlForRemote(resolved)
-            } else {
-                reference
-            }
+        val resolved = try {
+            baseUri.resolve(URI(reference))
+        } catch (_: URISyntaxException) {
+            // Keep malformed references intact; the relay layer can report them.
+            return reference
         } catch (_: IllegalArgumentException) {
-            // Keep malformed or unsupported references intact; the relay layer can report them.
+            return reference
+        }
+
+        val scheme = resolved.scheme
+        return if (scheme.equals("http", ignoreCase = true) ||
+            scheme.equals("https", ignoreCase = true)
+        ) {
+            localUrlForRemote(resolved)
+        } else {
             reference
         }
     }
