@@ -111,6 +111,14 @@ class HlsRelayPlaylistRewriterTest {
 
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnexpandedHlsVariablesInsteadOfLeakingThemToRenderer() {
+        HlsRelayPlaylistRewriter.rewrite(
+            "#EXTM3U\n#EXT-X-DEFINE:NAME=segment,VALUE=part\n{$segment}.ts\n",
+            "https://cdn.example/live/index.m3u8"
+        ) { "/relay/resource" }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsMalformedResourceUriInsteadOfLeavingItForRenderer() {
         HlsRelayPlaylistRewriter.rewrite(
             "#EXTM3U\nsegments/bad uri.ts\n",
