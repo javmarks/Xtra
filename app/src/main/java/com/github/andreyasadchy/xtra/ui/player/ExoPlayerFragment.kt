@@ -53,6 +53,8 @@ import org.json.JSONException
 class ExoPlayerFragment : PlayerFragment() {
 
     override var playbackService: ExoPlayerService? = null
+    override fun supportsCasting(): Boolean = true
+
     private var serviceConnection: ServiceConnection? = null
     private var playerListener: Player.Listener? = null
     private val updateProgressAction = Runnable { if (view != null) updateProgress() }
@@ -356,6 +358,7 @@ class ExoPlayerFragment : PlayerFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) { service.stopCasting() }
+                updateCastingButton()
                 if (view != null) {
                     Toast.makeText(requireContext(), R.string.casting_stopped, Toast.LENGTH_SHORT).show()
                 }
@@ -389,6 +392,7 @@ class ExoPlayerFragment : PlayerFragment() {
                                 val started = withContext(Dispatchers.IO) {
                                     service.castToRenderer(selected)
                                 }
+                                updateCastingButton()
                                 if (view != null) {
                                     Toast.makeText(
                                         requireContext(),
