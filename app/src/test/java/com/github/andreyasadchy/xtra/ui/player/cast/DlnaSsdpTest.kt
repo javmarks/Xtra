@@ -3,6 +3,7 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import java.net.InetAddress
 import org.junit.Test
 
 class DlnaSsdpTest {
@@ -37,6 +38,16 @@ class DlnaSsdpTest {
                     "ST: upnp:rootdevice\r\nUSN: uuid:x\r\n\r\n"
             )
         )
+    }
+
+    @Test
+    fun rejectsLocationThatDoesNotMatchResponseSender() {
+        val packet =
+            "HTTP/1.1 200 OK\\r\\n" +
+                "LOCATION: http://192.168.1.40:8200/rootDesc.xml\\r\\n" +
+                "ST: ${DlnaSsdp.SEARCH_TARGET}\\r\\n" +
+                "USN: uuid:renderer-1\\r\\n\\r\\n"
+        assertNull(DlnaSsdp.parseResponse(packet, InetAddress.getByName("192.168.1.41") as java.net.Inet4Address))
     }
 
     @Test
