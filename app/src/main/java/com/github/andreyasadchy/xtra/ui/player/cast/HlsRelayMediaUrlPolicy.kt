@@ -37,8 +37,9 @@ internal object HlsRelayMediaUrlPolicy {
         val segments = media.rawPath.split('/').filter { it.isNotEmpty() }
         return segments.size == 2 &&
             segments.all { segment ->
-                segment.length in 1..128 &&
-                    segment.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+                segment.length == 32 && segment.all {
+                    it in '0'..'9' || it in 'a'..'f'
+                }
             }
     }
 
