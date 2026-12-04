@@ -7,15 +7,16 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Session-scoped mapping between unguessable local resource IDs and upstream HLS URLs.
  *
- * The HTTP server must require the session ID and resource ID on every request and
- * discard this registry when casting stops. Upstream URLs (which may contain signed
- * Twitch query parameters) are never placed in the TV-facing URL.
+ * Repeated playlist refreshes reuse IDs for resources already registered. The HTTP
+ * server must require the session ID and resource ID on every request and discard
+ * this registry when casting stops. Upstream signed URLs never appear in TV URLs.
  */
 internal class HlsRelayResourceRegistry(
     private val maxResources: Int = DEFAULT_MAX_RESOURCES,
     private val random: SecureRandom = SecureRandom()
 ) {
     private val resources = ConcurrentHashMap<String, URI>()
+    private val tokensByResource = ConcurrentHashMap<URI, String>()
 
     init {
         require(maxResources > 0)
@@ -30,6 +31,8 @@ internal class HlsRelayResourceRegistry(
         require(!upstream.host.isNullOrBlank() && upstream.userInfo == null) {
             "Resource URL must have a host and cannot contain user information"
         }
+
+        tokensByResource[upstream]?.let { return it }
         check(resources.size < maxResources) { "Relay resource limit reached" }
 
         val tokenBytes = ByteArray(TOKEN_BYTES)
@@ -41,6 +44,7 @@ internal class HlsRelayResourceRegistry(
             }
         } while (resources.putIfAbsent(token, upstream) != null)
 
+        tokensByResource[upstream] = token
         return token
     }
 
@@ -49,6 +53,7 @@ internal class HlsRelayResourceRegistry(
     @Synchronized
     fun clear() {
         resources.clear()
+        tokensByResource.clear()
     }
 
     val size: Int
