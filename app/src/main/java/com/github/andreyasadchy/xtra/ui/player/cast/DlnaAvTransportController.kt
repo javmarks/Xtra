@@ -49,8 +49,8 @@ internal class DlnaAvTransportController(
         val response = post(
             endpoint,
             mapOf(
-                "Content-Type" to "text/xml; charset=\\"utf-8\\"",
-                "SOAPAction" to "\\"urn:schemas-upnp-org:service:AVTransport:1#$action\\""
+                "Content-Type" to "text/xml; charset=\"utf-8\"",
+                "SOAPAction" to "\"urn:schemas-upnp-org:service:AVTransport:1#$action\""
             ),
             body.toByteArray(Charsets.UTF_8)
         )
