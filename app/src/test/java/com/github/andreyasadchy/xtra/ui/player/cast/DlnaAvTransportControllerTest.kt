@@ -30,7 +30,7 @@ class DlnaAvTransportControllerTest {
         assertEquals(2, connections.size)
         assertEquals("POST", connections[0].requestMethod)
         assertFalse(connections[0].instanceFollowRedirects)
-        assertEquals("text/xml; charset=\\\"utf-8\\\"", connections[0].getRequestProperty("Content-Type"))
+        assertEquals("text/xml; charset=\"utf-8\"", connections[0].getRequestProperty("Content-Type"))
         assertTrue(connections[0].body().contains("<u:SetAVTransportURI"))
         assertTrue(connections[0].body().contains(media))
         assertEquals("\"urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI\"", connections[0].getRequestProperty("SOAPAction"))
