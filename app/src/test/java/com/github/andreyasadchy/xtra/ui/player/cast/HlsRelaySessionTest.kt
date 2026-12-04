@@ -35,6 +35,12 @@ class HlsRelaySessionTest {
             val localUrl = session.start(URI("https://cdn.example.test/master.m3u8"))
             assertTrue(localUrl.startsWith("http://127.0.0.1:"))
             assertNotNull(session.currentPlaylistUrl())
+            val relayBase = session.relayBaseUrl()
+            assertNotNull(relayBase)
+            assertEquals("http", relayBase?.scheme)
+            assertEquals("127.0.0.1", relayBase?.host)
+            assertEquals(URI(localUrl).port, relayBase?.port)
+            assertNull(relayBase?.path?.takeIf { it.isNotEmpty() })
 
             val connection = URL(localUrl).openConnection() as HttpURLConnection
             try {
@@ -48,6 +54,7 @@ class HlsRelaySessionTest {
         }
 
         assertNull(session.currentPlaylistUrl())
+        assertNull(session.relayBaseUrl())
     }
 
     @Test(expected = IllegalStateException::class)
