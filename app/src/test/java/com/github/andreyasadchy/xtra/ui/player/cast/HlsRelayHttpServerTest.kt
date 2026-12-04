@@ -116,20 +116,15 @@ class HlsRelayHttpServerTest {
         try {
             server.start(5_000, false)
             val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
-            try {
+            val rewritten = try {
                 assertEquals(200, connection.responseCode)
                 connection.inputStream.bufferedReader().readText()
             } finally {
                 connection.disconnect()
             }
-            val registered = registry.resolve(
-                Regex("/([0-9a-f]{32})$").find(
-                    URL(server.resourceUrl(resourceId)).toString()
-                )!!.groupValues[1]
-            )
-            assertEquals(originalUri, registered)
-            assertEquals(2, registry.size)
-            assertTrue(registry.resolveAllForTest().contains(finalUri.resolve("segment.ts")))
+            val childId = Regex("/([0-9a-f]{32})\\n").find(rewritten)?.groupValues?.get(1)
+                ?: error("Expected rewritten child resource URL")
+            assertEquals(finalUri.resolve("segment.ts"), registry.resolve(childId))
         } finally {
             server.closeRelay()
         }
