@@ -1,0 +1,73 @@
+package com.github.andreyasadchy.xtra.ui.player.cast
+
+import java.net.URI
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HlsRelayPlaylistRewriterTest {
+
+    @Test
+    fun rewritesRelativeSegmentsAndUriAttributesAgainstPlaylistUrl() {
+        val requested = mutableListOf<String>()
+        val playlist = """
+            #EXTM3U
+            #EXT-X-KEY:METHOD=AES-128,URI="../keys/key.bin?sig=K"
+            #EXT-X-MAP:URI="init.mp4"
+            #EXTINF:4.0,
+            segments/segment-1.ts?sig=S
+            #EXT-X-ENDLIST
+        """.trimIndent()
+
+        val rewritten = HlsRelayPlaylistRewriter.rewrite(
+            playlist,
+            "https://cdn.example/live/index.m3u8?token=master"
+        ) { uri ->
+            requested += uri.toString()
+            "/relay/${requested.size}"
+        }
+
+        assertEquals(
+            listOf(
+                "https://cdn.example/keys/key.bin?sig=K",
+                "https://cdn.example/live/init.mp4",
+                "https://cdn.example/live/segments/segment-1.ts?sig=S"
+            ),
+            requested
+        )
+        assertTrue(rewritten.contains("""URI="/relay/1""""))
+        assertTrue(rewritten.contains("""URI="/relay/2""""))
+        assertTrue(rewritten.contains("/relay/3"))
+        assertTrue(rewritten.contains("#EXTINF:4.0,"))
+    }
+
+    @Test
+    fun rewritesAbsoluteVariantUrlAndPreservesNonHttpUris() {
+        val requested = mutableListOf<String>()
+        val playlist = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,URI="https://audio.example/track.m3u8?sig=A"
+            #EXT-X-SESSION-KEY:METHOD=AES-128,URI="skd://license/key"
+            https://video.example/variant.m3u8?sig=V
+        """.trimIndent()
+
+        val rewritten = HlsRelayPlaylistRewriter.rewrite(
+            playlist,
+            "https://cdn.example/master.m3u8"
+        ) { uri: URI ->
+            requested += uri.toString()
+            "/local/${requested.size}"
+        }
+
+        assertEquals(
+            listOf(
+                "https://audio.example/track.m3u8?sig=A",
+                "https://video.example/variant.m3u8?sig=V"
+            ),
+            requested
+        )
+        assertTrue(rewritten.contains("""URI="/local/1""""))
+        assertTrue(rewritten.contains("""URI="skd://license/key""""))
+        assertTrue(rewritten.contains("/local/2"))
+    }
+}
