@@ -6,6 +6,7 @@ import java.net.InetAddress
 import java.net.URI
 import java.net.URL
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -82,8 +83,11 @@ class HlsRelaySessionTest {
         )
 
         try {
-            assertThrows(IllegalStateException::class.java) {
+            try {
                 session.start(URI("https://cdn.example.test/master.m3u8"))
+                fail("Expected relay startup to fail when no LAN address is available")
+            } catch (_: IllegalStateException) {
+                // Expected: the partial session must be cleaned up before retrying.
             }
             assertNull(session.currentPlaylistUrl())
             assertNull(session.relayBaseUrl())
