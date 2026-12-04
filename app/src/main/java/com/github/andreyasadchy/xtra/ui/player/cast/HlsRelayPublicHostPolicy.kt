@@ -6,8 +6,10 @@ import java.net.InetAddress
 import java.net.URI
 
 /**
- * Best-effort SSRF guard for URLs learned from untrusted HLS playlist contents.
- * Resolved addresses are checked immediately before the HTTP request.
+ * Validates the syntax and hostname form of URLs learned from untrusted HLS playlists.
+ * Address validation is performed by HlsRelayPublicHostDns at connection-time, using
+ * the exact address list returned to OkHttp. Avoid a separate DNS lookup here: it would
+ * add latency and create a second, potentially different resolution result.
  */
 internal object HlsRelayPublicHostPolicy {
 
@@ -24,8 +26,7 @@ internal object HlsRelayPublicHostPolicy {
             "Local hostnames cannot be relayed"
         }
 
-        val addresses = InetAddress.getAllByName(host)
-        requirePublicHost(host, addresses.toList())
+        // The connection-time DNS resolver validates all returned addresses.
     }
 
     fun requirePublicHost(hostname: String, addresses: List<InetAddress>) {
