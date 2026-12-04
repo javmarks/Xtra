@@ -51,7 +51,8 @@ internal object DlnaSsdpMessageParser {
             if (separator <= 0) continue
             val name = line.substring(0, separator).trim().lowercase(Locale.ROOT)
             val value = line.substring(separator + 1).trim()
-            if (name.isNotEmpty() && value.isNotEmpty() && name !in headers) {
+            if (name.isNotEmpty() && value.isNotEmpty()) {
+                if (name in headers) return null
                 headers[name] = value
             }
         }
