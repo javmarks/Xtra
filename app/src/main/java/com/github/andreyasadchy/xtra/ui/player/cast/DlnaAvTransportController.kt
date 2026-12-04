@@ -62,8 +62,8 @@ internal class DlnaAvTransportController(
         post(
             endpoint,
             mapOf(
-                "Content-Type" to "text/xml; charset=\\"utf-8\\"",
-                "SOAPAction" to "\\"urn:schemas-upnp-org:service:AVTransport:1#$action\\""
+                "Content-Type" to "text/xml; charset=\"utf-8\"",
+                "SOAPAction" to "\"urn:schemas-upnp-org:service:AVTransport:1#$action\""
             ),
             body.toByteArray(Charsets.UTF_8)
         ).takeIf { it.statusCode in 200..299 }
