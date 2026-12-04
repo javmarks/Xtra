@@ -57,6 +57,8 @@ internal object HlsRelayPublicHostPolicy {
                 a == 169 && b == 254 -> false
                 a == 172 && b in 16..31 -> false
                 a == 192 && b == 0 -> false // IETF protocol assignments
+                a == 192 && b == 2 -> false // TEST-NET-1 documentation range
+                a == 192 && b == 88 && (bytes[2].toInt() and 0xff) == 99 -> false // deprecated 6to4 relay anycast
                 a == 192 && b == 168 -> false
                 a == 198 && b in 18..19 -> false // benchmarking
                 a == 198 && b == 51 && (bytes[2].toInt() and 0xff) == 100 -> false
