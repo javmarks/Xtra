@@ -3245,9 +3245,27 @@ class ExoPlayerService : BasePlaybackService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
-            INTENT_REWIND -> seekBack()
-            INTENT_PLAY_PAUSE -> togglePause()
-            INTENT_FAST_FORWARD -> seekForward()
+            INTENT_REWIND -> {
+                if (isCasting()) {
+                    val seconds = prefs().getInt(C.PLAYER_REWIND, 10).toLong()
+                    lifecycleScope.launch { seekCastingBySeconds(-seconds) }
+                } else seekBack()
+            }
+            INTENT_PLAY_PAUSE -> {
+                if (isCasting()) {
+                    lifecycleScope.launch {
+                        val status = getCastingPlaybackStatus()
+                        val playing = status?.transportState?.equals("PLAYING", ignoreCase = true) ?: true
+                        toggleCastingPlayback(playing)
+                    }
+                } else togglePause()
+            }
+            INTENT_FAST_FORWARD -> {
+                if (isCasting()) {
+                    val seconds = prefs().getInt(C.PLAYER_FORWARD, 10).toLong()
+                    lifecycleScope.launch { seekCastingBySeconds(seconds) }
+                } else seekForward()
+            }
             INTENT_START -> create(restorePauseState = true)
             Intent.ACTION_MEDIA_BUTTON -> create(restorePauseState = false)
             null -> lifecycleScope.launch {
