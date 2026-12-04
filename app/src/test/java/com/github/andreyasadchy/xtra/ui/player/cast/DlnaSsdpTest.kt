@@ -81,7 +81,7 @@ class DlnaSsdpTest {
                 "HTTP/1.1 200 OK\r\n" +
                     "LOCATION: http://192.168.1.40/device.xml\r\n" +
                     "ST: ${DlnaSsdp.SEARCH_TARGET}\r\n" +
-                    "USN: uuid:renderer\\u0001bad\r\n\r\n"
+                    "USN: uuid:renderer${1.toChar()}bad\r\n\r\n"
             )
         )
     }
