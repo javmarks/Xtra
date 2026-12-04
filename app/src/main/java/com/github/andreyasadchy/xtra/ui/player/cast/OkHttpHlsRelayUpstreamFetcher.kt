@@ -5,7 +5,6 @@ import okhttp3.Request
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.net.URI
-import java.net.Proxy
 
 /**
  * Executes registered HLS resource requests with an injected OkHttp Call.Factory.
@@ -39,14 +38,9 @@ internal class OkHttpHlsRelayUpstreamFetcher(
         // reject proxied routes rather than silently bypassing or weakening Xtra's route.
         try {
             val selected = sourceClient.proxySelector.select(uri)
-            if (selected.isEmpty() ||
-                (sourceClient.proxy != null && sourceClient.proxy != Proxy.NO_PROXY) ||
-                selected.any { it != Proxy.NO_PROXY }
-            ) {
-                throw IOException("HLS relay currently requires a direct network route")
-            }
-        } catch (e: IOException) {
-            throw e
+            HlsRelayNetworkRoutePolicy.requireDirectRoute(sourceClient.proxy, selected)
+        } catch (e: IllegalArgumentException) {
+            throw IOException("HLS relay currently requires a direct network route", e)
         } catch (e: Exception) {
             throw IOException("Unable to verify relay network route", e)
         }
