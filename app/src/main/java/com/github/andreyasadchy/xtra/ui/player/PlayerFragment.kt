@@ -196,6 +196,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     open fun getUnavailableQualities(): List<VideoQuality> = emptyList()
     open fun showPlaylistTags(mediaPlaylist: Boolean) {}
     open fun showVodDiagnostics() {}
+    open fun isCasting(): Boolean = false
+    open fun castToDevice() {}
+    open fun stopCasting() {}
     open fun changeQuality(selectedQuality: VideoQuality?) {}
     open fun startAudioOnly() {}
     open fun close(deleteStates: Boolean = true) {}
