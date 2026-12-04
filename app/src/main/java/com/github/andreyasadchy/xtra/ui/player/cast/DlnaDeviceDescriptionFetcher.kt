@@ -1,12 +1,16 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
-import android.util.Xml
 import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.URI
-import org.xmlpull.v1.XmlPullParser
+import javax.xml.XMLConstants
+import javax.xml.parsers.SAXParserFactory
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
+import org.xml.sax.helpers.DefaultHandler
 
 /** Fetches a small UPnP device description with strict LAN-only and time/size limits. */
 internal object DlnaDeviceDescriptionFetcher {
@@ -49,11 +53,7 @@ internal object DlnaDeviceDescriptionFetcher {
             val descriptionBytes = BufferedInputStream(connection.inputStream).use {
                 readBounded(it, MAX_DESCRIPTION_BYTES) ?: return null
             }
-            val parser = Xml.newPullParser().apply {
-                setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
-                setInput(descriptionBytes.inputStream(), null)
-            }
-            parse(parser, descriptionUrl)
+            parse(descriptionBytes, descriptionUrl)
         } catch (_: Exception) {
             null
         } finally {
@@ -72,71 +72,102 @@ internal object DlnaDeviceDescriptionFetcher {
         }
     }
 
-    private fun parse(parser: XmlPullParser, baseUrl: URI): Device? {
+    internal fun parse(xml: ByteArray, baseUrl: URI): Device? {
         var friendlyName: String? = null
         var udn: String? = null
-        var serviceType: String? = null
-        var controlPath: String? = null
+        val services = mutableListOf<Pair<String?, String?>>()
         var inService = false
         var serviceDepth = -1
+        var serviceType: String? = null
+        var controlPath: String? = null
         var depth = 0
+        var captureTag: String? = null
+        var captureDepth = -1
+        val captureText = StringBuilder()
 
-        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
-            when (parser.eventType) {
-                XmlPullParser.START_TAG -> {
-                    depth++
-                    when (parser.name.substringAfter(':')) {
-                        "service" -> {
-                            inService = true
-                            serviceDepth = depth
-                            serviceType = null
-                            controlPath = null
-                        }
-                        "friendlyName" -> if (friendlyName == null) {
-                            friendlyName = parser.nextText().trim().take(MAX_FIELD_LENGTH)
-                            depth--
-                        }
-                        "UDN" -> if (udn == null) {
-                            udn = parser.nextText().trim().take(MAX_FIELD_LENGTH)
-                            depth--
-                        }
-                        "serviceType" -> if (inService && serviceType == null) {
-                            serviceType = parser.nextText().trim().take(MAX_FIELD_LENGTH)
-                            depth--
-                        }
-                        "controlURL" -> if (inService && controlPath == null) {
-                            controlPath = parser.nextText().trim().take(MAX_FIELD_LENGTH)
-                            depth--
-                        }
-                    }
+        val factory = SAXParserFactory.newInstance().apply {
+            isNamespaceAware = true
+            isXIncludeAware = false
+            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeature("http://xml.org/sax/features/external-general-entities", false)
+            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        }
+        val reader = factory.newSAXParser().xmlReader
+        reader.setFeature("http://xml.org/sax/features/external-general-entities", false)
+        reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        try {
+            reader.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+            reader.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+        } catch (_: Exception) {
+            // The explicit entity/DOCTYPE features above remain the required protection.
+        }
+
+        reader.contentHandler = object : DefaultHandler() {
+            override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes?) {
+                depth++
+                val name = localName?.takeIf { it.isNotEmpty() }
+                    ?: qName.orEmpty().substringAfter(':')
+                if (name == "service") {
+                    inService = true
+                    serviceDepth = depth
+                    serviceType = null
+                    controlPath = null
                 }
-                XmlPullParser.END_TAG -> {
-                    if (inService && parser.name.substringAfter(':') == "service" &&
-                        depth == serviceDepth
-                    ) {
-                        inService = false
-                        if (serviceType == AV_TRANSPORT_SERVICE && controlPath != null) {
-                            val controlUri = resolveSameHost(baseUrl, controlPath!!)
-                            if (controlUri != null) {
-                                return Device(
-                                    friendlyName?.takeIf { it.isNotBlank() } ?: "DLNA renderer",
-                                    udn.orEmpty(),
-                                    baseUrl,
-                                    controlUri
-                                )
-                            }
-                        }
-                    }
-                    depth--
+                if (name == "friendlyName" && friendlyName == null ||
+                    name == "UDN" && udn == null ||
+                    inService && (name == "serviceType" || name == "controlURL")
+                ) {
+                    captureTag = name
+                    captureDepth = depth
+                    captureText.setLength(0)
                 }
             }
-            parser.next()
+
+            override fun characters(ch: CharArray, start: Int, length: Int) {
+                if (captureTag != null && captureText.length < MAX_FIELD_LENGTH) {
+                    val remaining = MAX_FIELD_LENGTH - captureText.length
+                    captureText.append(ch, start, minOf(length, remaining))
+                }
+            }
+
+            override fun endElement(uri: String?, localName: String?, qName: String?) {
+                val name = localName?.takeIf { it.isNotEmpty() }
+                    ?: qName.orEmpty().substringAfter(':')
+                if (captureTag == name && captureDepth == depth) {
+                    val value = captureText.toString().trim().take(MAX_FIELD_LENGTH)
+                    when (captureTag) {
+                        "friendlyName" -> if (friendlyName == null) friendlyName = value
+                        "UDN" -> if (udn == null) udn = value
+                        "serviceType" -> if (inService) serviceType = value
+                        "controlURL" -> if (inService) controlPath = value
+                    }
+                    captureTag = null
+                    captureDepth = -1
+                    captureText.setLength(0)
+                }
+                if (name == "service" && inService && depth == serviceDepth) {
+                    services += serviceType to controlPath
+                    inService = false
+                    serviceDepth = -1
+                }
+                depth--
+            }
+        }
+        reader.parse(InputSource(ByteArrayInputStream(xml)))
+
+        val controlUri = services.firstNotNullOfOrNull { (type, path) ->
+            if (type == AV_TRANSPORT_SERVICE && !path.isNullOrBlank()) {
+                resolveSameHost(baseUrl, path)
+            } else null
         }
         return Device(
             friendlyName?.takeIf { it.isNotBlank() } ?: "DLNA renderer",
             udn.orEmpty(),
             baseUrl,
-            null
+            controlUri
         )
     }
 
