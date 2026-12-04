@@ -43,6 +43,7 @@ internal object HlsRelayPlaylistRewriter {
                 }
             } else {
                 val leadingWhitespace = line.takeWhile { it.isWhitespace() }
+                if (leadingWhitespace.length == line.length) return@replace line
                 val trailingWhitespace = line.takeLastWhile { it.isWhitespace() }
                 val end = line.length - trailingWhitespace.length
                 val reference = line.substring(leadingWhitespace.length, end)
