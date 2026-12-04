@@ -2377,11 +2377,12 @@ class ExoPlayerService : BasePlaybackService() {
             }
             withContext(Dispatchers.Main) {
                 synchronized(this@ExoPlayerService) {
+                    val localPlayer = secondaryPlayer ?: player
+                    val previousVolume = localPlayer?.volume
+                    localPlayer?.volume = 0f
+                    volumeBeforeCasting = previousVolume
                     hlsRelaySession = relay
                     hlsRelayController = controller
-                    val localPlayer = secondaryPlayer ?: player
-                    volumeBeforeCasting = localPlayer?.volume
-                    localPlayer?.volume = 0f
                 }
             }
             return true
