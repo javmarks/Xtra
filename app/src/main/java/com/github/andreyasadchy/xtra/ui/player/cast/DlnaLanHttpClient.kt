@@ -107,7 +107,7 @@ internal object DlnaLanHttpClient {
                 val colon = line.indexOf(':')
                 if (colon <= 0) throw IllegalStateException("Invalid LAN HTTP header")
                 val rawName = line.substring(0, colon)
-                if (!rawName.matches(Regex("[A-Za-z0-9!#$%&'*+.^_\u0060|~-]{1,64}"))) {
+                if (!rawName.matches(Regex("""[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}"""))) {
                     throw IllegalStateException("Invalid LAN HTTP header name")
                 }
                 val name = rawName.lowercase()
