@@ -123,7 +123,7 @@ internal class HlsRelayHttpServer(
             // successfully constructed and returned to NanoHTTPD. Close on every
             // earlier failure to avoid leaking the upstream OkHttp response.
             if (rewritePlaylist || !handedOffToNanoHttpd) {
-                try { response.close() } catch (_: IOException) { }
+                try { response.close() } catch (_: Exception) { }
             }
         }
     }
