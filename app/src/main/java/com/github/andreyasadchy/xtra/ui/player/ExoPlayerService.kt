@@ -2419,13 +2419,10 @@ class ExoPlayerService : BasePlaybackService() {
         }
     }
 
-    internal suspend fun toggleCastingPlayback(): Boolean {
+    internal suspend fun toggleCastingPlayback(currentlyPlaying: Boolean): Boolean {
         val controller = synchronized(this) { hlsRelayController } ?: return false
         return withContext(Dispatchers.IO) {
-            when (controller.getTransportState()) {
-                "PLAYING", "TRANSITIONING" -> controller.pause()
-                else -> controller.play()
-            }
+            if (currentlyPlaying) controller.pause() else controller.play()
         }
     }
 
