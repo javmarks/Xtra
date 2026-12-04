@@ -2343,7 +2343,6 @@ class ExoPlayerService : BasePlaybackService() {
      */
     internal suspend fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
         withContext(Dispatchers.Main) { closeCastingSession() }
-        val sourceUrl = playlistUrl?.takeIf { it.isNotBlank() } ?: return false
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
         val route = HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
             networkLibrary = networkLibrary ?: C.OKHTTP,
@@ -2354,6 +2353,12 @@ class ExoPlayerService : BasePlaybackService() {
             streamProxyActive = useStreamProxy
         )
         HlsRelayNetworkRoutePolicy.requireRelayCompatible(route)
+        // Relay the exact HLS URI currently loaded by the active player. playlistUrl
+        // can be a master playlist even when the player has switched to a signed
+        // quality-specific media playlist (notably token-skipped VOD playback).
+        val sourceUrl = withContext(Dispatchers.Main) {
+            (secondaryPlayer ?: player)?.currentMediaItem?.localConfiguration?.uri?.toString()
+        }?.takeIf { it.isNotBlank() } ?: return false
         require(type == STREAM || type == VIDEO) {
             "Casting is currently available for HLS streams and VODs only"
         }
