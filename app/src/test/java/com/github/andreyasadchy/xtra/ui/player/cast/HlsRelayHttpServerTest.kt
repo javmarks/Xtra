@@ -324,6 +324,31 @@ class HlsRelayHttpServerTest {
 
 
     @Test
+    fun containsUpstreamPolicyFailuresAsGatewayErrors() {
+        val registry = HlsRelayResourceRegistry()
+        val resourceId = registry.register(URI("https://cdn.example.test/live/segment.ts"))
+        lateinit var server: HlsRelayHttpServer
+        server = HlsRelayHttpServer(
+            registry,
+            { _, _ -> throw IllegalArgumentException("Blocked by public-host policy") },
+            { "http://127.0.0.1:${server.listeningPort}" }
+        )
+
+        try {
+            server.start(5_000, false)
+            val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
+            try {
+                assertEquals(502, connection.responseCode)
+                assertEquals("Upstream request failed", connection.errorStream.bufferedReader().readText())
+            } finally {
+                connection.disconnect()
+            }
+        } finally {
+            server.closeRelay()
+        }
+    }
+
+    @Test
     fun forwardsOnlyExplicitlySafeResponseHeaders() {
         val registry = HlsRelayResourceRegistry()
         val segmentUri = URI("https://cdn.example.test/live/segment.ts")
