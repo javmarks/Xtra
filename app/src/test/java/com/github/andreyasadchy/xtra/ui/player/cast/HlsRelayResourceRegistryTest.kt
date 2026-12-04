@@ -19,6 +19,8 @@ class HlsRelayResourceRegistryTest {
         assertNotEquals(upstream.toString(), token)
         assertEquals(upstream, registry.resolve(token))
         assertEquals(1, registry.size)
+        assertEquals(token, registry.register(upstream))
+        assertEquals(1, registry.size)
 
         registry.clear()
 
