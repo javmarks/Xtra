@@ -44,4 +44,27 @@ class DlnaLanHttpClientTest {
             maxBodyBytes = 2 * 1024 * 1024 + 1
         )
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsCaseInsensitiveDuplicateRequestHeadersBeforeConnecting() {
+        DlnaLanHttpClient.validatedRequestHeaders(
+            "192.168.1.40",
+            80,
+            "POST",
+            linkedMapOf("Content-Type" to "text/xml", "content-type" to "text/plain"),
+            4
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsControlCharactersInRequestHeaderValuesBeforeConnecting() {
+        DlnaLanHttpClient.validatedRequestHeaders(
+            "192.168.1.40",
+            80,
+            "POST",
+            mapOf("SOAPAction" to "\"urn:test\"\u0000"),
+            4
+        )
+    }
+
 }
