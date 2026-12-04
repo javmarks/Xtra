@@ -2507,7 +2507,7 @@ class ExoPlayerService : BasePlaybackService() {
     fun isCasting(): Boolean = hlsRelaySession != null
 
     @Synchronized
-    private fun closeCastingSession() {
+    private fun closeCastingSession(resumeLocalPlayback: Boolean = true) {
         hlsRelayController = null
         hlsRelaySession?.close()
         hlsRelaySession = null
@@ -2516,14 +2516,14 @@ class ExoPlayerService : BasePlaybackService() {
             (secondaryPlayer ?: player)?.volume = previousVolume
         }
         volumeBeforeCasting = null
-        if (localPlayerWasPlayingBeforeCasting) {
+        if (resumeLocalPlayback && localPlayerWasPlayingBeforeCasting) {
             (secondaryPlayer ?: player)?.play()
         }
         localPlayerWasPlayingBeforeCasting = false
     }
 
     fun stop() {
-        closeCastingSession()
+        closeCastingSession(resumeLocalPlayback = false)
         if (secondaryPlayer != null) {
             secondaryPlayer?.stop()
         }
@@ -3258,7 +3258,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     override fun onDestroy() {
-        closeCastingSession()
+        closeCastingSession(resumeLocalPlayback = false)
         sleepTimer?.cancel()
         sleepTimer = null
         savePositionTimer?.cancel()
