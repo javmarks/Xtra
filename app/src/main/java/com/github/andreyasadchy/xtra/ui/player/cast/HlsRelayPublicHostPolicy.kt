@@ -1,0 +1,71 @@
+package com.github.andreyasadchy.xtra.ui.player.cast
+
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.URI
+
+/**
+ * Best-effort SSRF guard for URLs learned from untrusted HLS playlist contents.
+ * Resolved addresses are checked immediately before the HTTP request.
+ */
+internal object HlsRelayPublicHostPolicy {
+
+    fun requirePublicHttpTarget(uri: URI) {
+        require(uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) {
+            "Only HTTP(S) relay targets are allowed"
+        }
+        val host = uri.host?.trim()?.trimEnd('.')?.lowercase()
+        require(!host.isNullOrBlank() && uri.userInfo == null) {
+            "Relay target must have a host and no embedded credentials"
+        }
+        require(host != "localhost" && !host.endsWith(".localhost") &&
+            !host.endsWith(".local") && !host.endsWith(".internal")) {
+            "Local hostnames cannot be relayed"
+        }
+
+        val addresses = InetAddress.getAllByName(host)
+        require(addresses.isNotEmpty() && addresses.all(::isPublicAddress)) {
+            "Relay target resolves to a non-public address"
+        }
+    }
+
+    private fun isPublicAddress(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress ||
+            address.isLinkLocalAddress || address.isSiteLocalAddress ||
+            address.isMulticastAddress
+        ) return false
+
+        val bytes = address.address
+        if (address is Inet4Address) {
+            val a = bytes[0].toInt() and 0xff
+            val b = bytes[1].toInt() and 0xff
+            return when {
+                a == 0 || a == 10 || a == 127 -> false
+                a == 100 && b in 64..127 -> false // shared address space (100.64/10)
+                a == 169 && b == 254 -> false
+                a == 172 && b in 16..31 -> false
+                a == 192 && b == 0 -> false // IETF protocol assignments
+                a == 192 && b == 168 -> false
+                a == 198 && b in 18..19 -> false // benchmarking
+                a == 198 && b == 51 && (bytes[2].toInt() and 0xff) == 100 -> false
+                a == 203 && b == 0 && (bytes[2].toInt() and 0xff) == 113 -> false
+                a >= 224 -> false
+                else -> true
+            }
+        }
+
+        if (address is Inet6Address) {
+            // Unique-local fc00::/7, link-local fe80::/10, and documentation 2001:db8::/32.
+            val first = bytes[0].toInt() and 0xff
+            val second = bytes[1].toInt() and 0xff
+            if ((first and 0xfe) == 0xfc) return false
+            if (first == 0xfe && (second and 0xc0) == 0x80) return false
+            if (first == 0x20 && second == 0x01 &&
+                (bytes[2].toInt() and 0xff) == 0x0d &&
+                (bytes[3].toInt() and 0xff) == 0xb8
+            ) return false
+        }
+        return true
+    }
+}
