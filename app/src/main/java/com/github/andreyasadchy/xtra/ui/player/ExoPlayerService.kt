@@ -166,6 +166,7 @@ class ExoPlayerService : BasePlaybackService() {
     private var hlsRelayController: DlnaAvTransportController? = null
     private var volumeBeforeCasting: Float? = null
     private var castWifiLock: WifiManager.WifiLock? = null
+    private var castCpuWakeLock: PowerManager.WakeLock? = null
 
     private var backupQualities: List<String>? = null
     private var updateQualities = false
@@ -2423,6 +2424,21 @@ class ExoPlayerService : BasePlaybackService() {
             // Casting can still work while the system keeps Wi-Fi awake by default.
             // Do not fail an otherwise successful renderer connection for this hint.
         }
+
+        // The Wi-Fi lock alone does not keep the CPU running while the screen is
+        // off. The phone must remain awake to answer the TV's HTTP playlist and
+        // segment requests. Hold this only for the lifetime of an active cast.
+        if (castCpuWakeLock?.isHeld != true) {
+            val powerManager = getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
+            val cpuLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Xtra:DLNACastCpu")
+            cpuLock?.setReferenceCounted(false)
+            try {
+                cpuLock?.acquire()
+                castCpuWakeLock = cpuLock
+            } catch (_: SecurityException) {
+                // Do not fail the renderer connection if the OS denies the wake lock.
+            }
+        }
     }
 
     private fun releaseCastWifiLock() {
@@ -2436,6 +2452,16 @@ class ExoPlayerService : BasePlaybackService() {
             }
         }
         castWifiLock = null
+        castCpuWakeLock?.let { lock ->
+            if (lock.isHeld) {
+                try {
+                    lock.release()
+                } catch (_: RuntimeException) {
+                    // The lock may already have been released by the system.
+                }
+            }
+        }
+        castCpuWakeLock = null
     }
 
     @Synchronized
