@@ -27,6 +27,15 @@ internal object HlsRelayPlaylistRewriter {
         playlistUrl: String,
         localUrlForRemote: (URI) -> String
     ): String {
+        // HLS variable substitution (EXT-X-DEFINE / {$name}) needs playlist
+        // scope shared across master and child playlists. Until that scope is
+        // implemented, reject it rather than forwarding unresolved remote URLs
+        // directly to the renderer.
+        require(!playlist.lineSequence().any { line ->
+            line.trimStart().startsWith("#EXT-X-DEFINE:", ignoreCase = true) ||
+                Regex("""\\{\\$[A-Za-z0-9_-]+}""").containsMatchIn(line)
+        }) { "HLS playlist variables are not supported by the relay" }
+
         val baseUri = URI(playlistUrl)
         require(baseUri.scheme.equals("http", ignoreCase = true) ||
             baseUri.scheme.equals("https", ignoreCase = true)) {
