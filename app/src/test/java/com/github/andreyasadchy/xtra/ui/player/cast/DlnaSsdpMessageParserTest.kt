@@ -73,4 +73,16 @@ class DlnaSsdpMessageParserTest {
         "HTTP/1.1 200 OK\r\n" +
             "LOCATION: http://192.168.1.25:8080/rootDesc.xml\r\n" +
             "ST: ${DlnaSsdpMessageParser.SEARCH_TARGET}\r\n\r\n"
+
+    @Test
+    fun rejectsDuplicateLocationAndSearchTargetHeaders() {
+        val base = response()
+        assertNull(DlnaSsdpMessageParser.parseResponse(
+            (base + "LOCATION: http://192.168.1.26/device.xml\\r\\n").toByteArray()
+        ))
+        assertNull(DlnaSsdpMessageParser.parseResponse(
+            (base + "ST: ${DlnaSsdpMessageParser.SEARCH_TARGET}\\r\\n").toByteArray()
+        ))
+    }
+
 }
