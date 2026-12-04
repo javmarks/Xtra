@@ -49,24 +49,26 @@ internal class DlnaAvTransportController(
         return sendAction("Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>$target</Target>")
     }
 
-    private fun sendAction(action: String, arguments: String): Boolean {
-        val endpoint = device.avTransportControlUrl ?: return false
-        if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return false
+    private fun sendAction(action: String, arguments: String): Boolean =
+        sendActionForResponse(action, arguments) != null
+
+    private fun sendActionForResponse(action: String, arguments: String): DlnaLanHttpClient.Response? {
+        val endpoint = device.avTransportControlUrl ?: return null
+        if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return null
         return send(endpoint, action, DlnaSoapMessageBuilder.action(action, arguments))
     }
 
-    private fun send(endpoint: URI, action: String, body: String): Boolean = try {
-        val response = post(
+    private fun send(endpoint: URI, action: String, body: String): DlnaLanHttpClient.Response? = try {
+        post(
             endpoint,
             mapOf(
-                "Content-Type" to "text/xml; charset=\"utf-8\"",
-                "SOAPAction" to "\"urn:schemas-upnp-org:service:AVTransport:1#$action\""
+                "Content-Type" to "text/xml; charset=\\"utf-8\\"",
+                "SOAPAction" to "\\"urn:schemas-upnp-org:service:AVTransport:1#$action\\""
             ),
             body.toByteArray(Charsets.UTF_8)
-        )
-        response.statusCode in 200..299
+        ).takeIf { it.statusCode in 200..299 }
     } catch (_: Exception) {
-        false
+        null
     }
 
     private fun isRendererEndpoint(endpoint: URI, description: URI): Boolean {
