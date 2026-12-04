@@ -43,10 +43,10 @@ class DlnaSsdpTest {
     @Test
     fun rejectsLocationThatDoesNotMatchResponseSender() {
         val packet =
-            "HTTP/1.1 200 OK\\r\\n" +
-                "LOCATION: http://192.168.1.40:8200/rootDesc.xml\\r\\n" +
-                "ST: ${DlnaSsdp.SEARCH_TARGET}\\r\\n" +
-                "USN: uuid:renderer-1\\r\\n\\r\\n"
+            "HTTP/1.1 200 OK\r\n" +
+                "LOCATION: http://192.168.1.40:8200/rootDesc.xml\r\n" +
+                "ST: ${DlnaSsdp.SEARCH_TARGET}\r\n" +
+                "USN: uuid:renderer-1\r\n\r\n"
         assertNull(DlnaSsdp.parseResponse(packet, InetAddress.getByName("192.168.1.41") as java.net.Inet4Address))
     }
 
