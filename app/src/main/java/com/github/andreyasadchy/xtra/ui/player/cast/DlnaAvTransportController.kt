@@ -15,6 +15,7 @@ internal class DlnaAvTransportController(
         DlnaLanHttpClient.post(uri, headers, body, TIMEOUT_MS, TIMEOUT_MS, MAX_RESPONSE_BYTES)
     }
 ) {
+    @Synchronized
     fun setUriAndPlay(mediaUrl: String, title: String = "Xtra stream"): Boolean {
         val endpoint = device.avTransportControlUrl ?: return false
         if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return false
@@ -26,20 +27,26 @@ internal class DlnaAvTransportController(
         return send(endpoint, "Play", DlnaSoapMessageBuilder.play())
     }
 
+    @Synchronized
     fun getTransportState(): String? {
         val response = sendActionForResponse("GetTransportInfo", "<InstanceID>0</InstanceID>") ?: return null
         return DlnaAvTransportStatusParser.transportState(response.body)
     }
 
+    @Synchronized
     fun getPositionInfo(): DlnaPlaybackPosition? {
         val response = sendActionForResponse("GetPositionInfo", "<InstanceID>0</InstanceID>") ?: return null
         return DlnaAvTransportStatusParser.position(response.body)
     }
 
+    @Synchronized
     fun pause(): Boolean = sendAction("Pause", "<InstanceID>0</InstanceID>")
+    @Synchronized
     fun stop(): Boolean = sendAction("Stop", "<InstanceID>0</InstanceID>")
+    @Synchronized
     fun play(): Boolean = sendAction("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
 
+    @Synchronized
     fun seekToSeconds(seconds: Long): Boolean {
         if (seconds < 0) return false
         val hours = seconds / 3600
