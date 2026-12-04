@@ -69,7 +69,12 @@ internal object HlsRelayPlaylistRewriter {
         if (reference.isEmpty()) return reference
 
         val resolved = try {
-            baseUri.resolve(URI(reference))
+            // java.net.URI.resolve("?x=1") incorrectly resolves against the parent
+            // directory on some supported runtimes; a query-only HLS reference keeps
+            // the current playlist path and replaces only its query component.
+            if (reference.startsWith("?")) {
+                URI(baseUri.scheme, baseUri.authority, baseUri.path, reference.substring(1), null)
+            } else baseUri.resolve(URI(reference))
         } catch (e: URISyntaxException) {
             throw IllegalArgumentException("Invalid HLS resource URI", e)
         } catch (e: IllegalArgumentException) {
