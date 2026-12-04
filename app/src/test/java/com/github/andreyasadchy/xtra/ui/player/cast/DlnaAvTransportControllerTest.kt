@@ -24,7 +24,7 @@ class DlnaAvTransportControllerTest {
         assertTrue(controller.setUriAndPlay(media, "Test stream"))
         assertEquals(2, requests.size)
         assertEquals(endpoint, requests[0].first)
-        assertEquals("text/xml; charset=\\\"utf-8\\\"", requests[0].second.first["Content-Type"])
+        assertEquals("text/xml; charset=\"utf-8\"", requests[0].second.first["Content-Type"])
         assertTrue(requests[0].second.second.contains("<u:SetAVTransportURI"))
         assertTrue(requests[0].second.second.contains(media))
         assertEquals(
