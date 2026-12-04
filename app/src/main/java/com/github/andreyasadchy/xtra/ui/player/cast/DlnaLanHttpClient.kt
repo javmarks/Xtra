@@ -131,7 +131,9 @@ internal object DlnaLanHttpClient {
                 }
                 val name = rawName.lowercase()
                 val value = line.substring(colon + 1).trim()
-                if (value.contains('\r') || value.contains('\n') || responseHeaders.containsKey(name)) {
+                if (value.any { it.code < 0x20 || it.code == 0x7f } ||
+                    responseHeaders.containsKey(name)
+                ) {
                     throw IllegalStateException("Invalid or duplicate LAN HTTP header")
                 }
                 responseHeaders[name] = value
