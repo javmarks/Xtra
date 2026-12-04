@@ -41,6 +41,9 @@ class DlnaSsdpMessageParserTest {
         assertNull(DlnaSsdpMessageParser.parseResponse(
             response().replace("200 OK", "404 Not Found").toByteArray()
         ))
+        assertNull(DlnaSsdpMessageParser.parseResponse(
+            response().replace("200 OK", "2001 OK").toByteArray()
+        ))
     }
 
     @Test
@@ -50,6 +53,7 @@ class DlnaSsdpMessageParserTest {
             "http://user:pass@192.168.1.25/device.xml",
             "http:///device.xml",
             "http://192.168.1.25/device.xml?x=1",
+            "http://192.168.1.25:0/device.xml",
             "file:///device.xml"
         ).forEach { location ->
             assertNull(DlnaSsdpMessageParser.parseResponse(
