@@ -14,7 +14,7 @@ internal class DlnaRendererRepository(context: Context) {
     ) {
         val displayName: String
             get() = device.friendlyName
-        val canPlayMedia: Boolean
+        val hasAvTransport: Boolean
             get() = device.avTransportControlUrl != null
     }
 
