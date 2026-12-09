@@ -190,7 +190,7 @@ internal class HlsRelayHttpServer(
         private val reason: String
     ) : Response.IStatus {
         override fun getRequestStatus(): Int = code
-        override fun getDescription(): String = reason.ifBlank { "Relay response" }
+        override fun getDescription(): String = "$code ${reason.ifBlank { "Relay response" }}"
     }
 
     companion object {
