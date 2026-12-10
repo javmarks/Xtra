@@ -557,7 +557,9 @@ class HlsRelayHttpServerTest {
             val connection = URL(server.resourceUrl(resourceId)).openConnection() as HttpURLConnection
             try {
                 assertEquals(200, connection.responseCode)
-                assertTrue(connection.inputStream.bufferedReader().readText().contains("segment.ts"))
+                val rewrittenPlaylist = connection.inputStream.bufferedReader().readText()
+                assertTrue(rewrittenPlaylist.contains("http://127.0.0.1:${server.listeningPort}/"))
+                assertFalse(rewrittenPlaylist.contains("https://cdn.example.test"))
             } finally {
                 connection.disconnect()
             }
