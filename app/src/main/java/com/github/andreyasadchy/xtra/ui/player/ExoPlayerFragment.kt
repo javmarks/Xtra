@@ -412,6 +412,31 @@ class ExoPlayerFragment : PlayerFragment() {
         }
     }
 
+    private fun showCastingErrorDialog(error: Exception) {
+        val diagnostic = buildString {
+            appendLine("Xtra casting error")
+            appendLine("Error: ${error.message ?: error.javaClass.simpleName}")
+            appendLine("Type: ${error.javaClass.name}")
+            error.cause?.let { appendLine("Cause: ${it.javaClass.name}: ${it.message ?: "no details"}") }
+        }.trim()
+        requireContext().getAlertDialogBuilder().apply {
+            setTitle(R.string.cast_to_tv)
+            setView(NestedScrollView(context).apply {
+                addView(TextView(context).apply {
+                    text = diagnostic
+                    textSize = 14F
+                    setTextIsSelectable(true)
+                    setPadding(24, 16, 24, 16)
+                })
+            })
+            setNegativeButton(R.string.copy_clip) { _, _ ->
+                val clipboard = ContextCompat.getSystemService(requireContext(), ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Xtra casting diagnostic", diagnostic))
+            }
+            setPositiveButton(android.R.string.ok, null)
+        }.show()
+    }
+
     override fun castToDevice() {
         val service = playbackService ?: return
         val appContext = requireContext().applicationContext
@@ -460,26 +485,14 @@ class ExoPlayerFragment : PlayerFragment() {
                                     ).show()
                                 }
                             } catch (error: Exception) {
-                                if (view != null) {
-                                    Toast.makeText(
-                                        requireContext(),
-                                        error.message ?: getString(R.string.player_error),
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                                if (view != null) showCastingErrorDialog(error)
                             }
                         }
                     }
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
             } catch (error: Exception) {
-                if (view != null) {
-                    Toast.makeText(
-                        requireContext(),
-                        error.message ?: getString(R.string.player_error),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                if (view != null) showCastingErrorDialog(error)
             }
         }
     }
