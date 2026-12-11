@@ -3211,6 +3211,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     override fun onDestroyView() {
+        // The fragment can keep its instance while its view is recreated. Reset the
+        // UI-started flag so initialize() rebuilds player controls and chat for the new view.
+        started = false
         chatSourceJobs.values.forEach { it.cancel() }
         chatSourceJobs.clear()
         observedChatSources.clear()
