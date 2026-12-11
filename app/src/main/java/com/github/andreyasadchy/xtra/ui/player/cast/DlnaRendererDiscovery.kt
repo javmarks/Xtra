@@ -18,10 +18,15 @@ import java.util.Collections
 internal class DlnaRendererDiscovery(context: Context) {
 
     private val appContext = context.applicationContext
+    var lastDiagnostic: String = "Discovery has not run"
+        private set
 
     fun discover(timeoutMs: Int = DEFAULT_TIMEOUT_MS): List<DlnaSsdp.Response> {
         require(timeoutMs in 500..10_000) { "Discovery timeout must be 0.5–10 seconds" }
-        val localAddress = HlsRelayLanAddress.findAdvertisableAddress() ?: return emptyList()
+        val localAddress = HlsRelayLanAddress.findAdvertisableAddress() ?: run {
+            lastDiagnostic = "No usable Wi-Fi IPv4 address found"
+            return emptyList()
+        }
         val networkInterface = Collections.list(NetworkInterface.getNetworkInterfaces())
             .firstOrNull { network ->
                 try {
@@ -31,7 +36,10 @@ internal class DlnaRendererDiscovery(context: Context) {
                 } catch (_: Exception) {
                     false
                 }
-            } ?: return emptyList()
+            } ?: run {
+                lastDiagnostic = "No active network interface for the phone's LAN address"
+                return emptyList()
+            }
 
         val wifiManager = appContext.getSystemService(WifiManager::class.java)
         val multicastLock = try {
@@ -44,6 +52,9 @@ internal class DlnaRendererDiscovery(context: Context) {
         }
 
         val found = linkedMapOf<String, DlnaSsdp.Response>()
+        var receivedPackets = 0
+        var rejectedPackets = 0
+        var socketFailure: Exception? = null
         try {
             MulticastSocket(null).use { socket ->
                 socket.reuseAddress = true
@@ -69,11 +80,18 @@ internal class DlnaRendererDiscovery(context: Context) {
                             continue
                         }
                         if (packet.length <= 0) continue
-                        val source = packet.address as? Inet4Address ?: continue
-                        val response = DlnaSsdp.parseResponse(
-                            String(packet.data, packet.offset, packet.length, Charsets.US_ASCII),
-                            source
-                        ) ?: continue
+                        receivedPackets++
+                        val source = packet.address as? Inet4Address
+                        val response = source?.let {
+                            DlnaSsdp.parseResponse(
+                                String(packet.data, packet.offset, packet.length, Charsets.US_ASCII),
+                                it
+                            )
+                        }
+                        if (response == null) {
+                            rejectedPackets++
+                            continue
+                        }
                         found.putIfAbsent(response.location.toString(), response)
                     }
                 } finally {
@@ -84,14 +102,20 @@ internal class DlnaRendererDiscovery(context: Context) {
                     }
                 }
             }
-        } catch (_: Exception) {
-            // Discovery is best-effort; network changes and multicast filtering are normal.
+        } catch (error: Exception) {
+            socketFailure = error
         } finally {
             try {
                 if (multicastLock?.isHeld == true) multicastLock.release()
             } catch (_: RuntimeException) {
                 // Do not let lock cleanup crash playback or the UI.
             }
+        }
+        lastDiagnostic = when {
+            socketFailure != null -> "SSDP network scan failed (${socketFailure?.javaClass?.simpleName ?: "network error"})"
+            found.isNotEmpty() -> "Received $receivedPackets SSDP replies; accepted ${found.size} device response(s)"
+            receivedPackets == 0 -> "No SSDP replies received; multicast discovery may be blocked or the TV receiver is not advertising on this Wi-Fi network"
+            else -> "Received $receivedPackets SSDP packet(s), but rejected $rejectedPackets as unsupported or invalid responses"
         }
         return found.values.toList()
     }
