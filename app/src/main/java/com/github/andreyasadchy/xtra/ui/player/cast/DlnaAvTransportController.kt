@@ -27,10 +27,25 @@ internal class DlnaAvTransportController(
         return send(endpoint, "Play", DlnaSoapMessageBuilder.play()) != null
     }
 
+    /** Bounded reason the most recent AVTransport status request could not be read. */
+    @Volatile
+    var lastStatusDiagnostic: String = "No status request attempted"
+        private set
+
     @Synchronized
     fun getTransportState(): String? {
-        val response = sendActionForResponse("GetTransportInfo", "<InstanceID>0</InstanceID>") ?: return null
-        return DlnaAvTransportStatusParser.transportState(response.body)
+        val response = sendActionForResponse("GetTransportInfo", "<InstanceID>0</InstanceID>")
+        if (response == null) {
+            lastStatusDiagnostic = lastRequestDiagnostic
+            return null
+        }
+        val state = DlnaAvTransportStatusParser.transportState(response.body)
+        lastStatusDiagnostic = if (state == null) {
+            "HTTP " + response.statusCode + "; response did not contain a valid CurrentTransportState"
+        } else {
+            "HTTP " + response.statusCode + "; state=" + state
+        }
+        return state
     }
 
     @Synchronized
@@ -53,15 +68,28 @@ internal class DlnaAvTransportController(
         val minutes = (seconds % 3600) / 60
         val remainder = seconds % 60
         val target = "%02d:%02d:%02d".format(hours, minutes, remainder)
-        return sendAction("Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>$target</Target>")
-    }
+        return sendA    @Volatile
+    private var lastRequestDiagnostic: String = "No request attempted"
 
-    private fun sendAction(action: String, arguments: String): Boolean =
-        sendActionForResponse(action, arguments) != null
-
-    private fun sendActionForResponse(action: String, arguments: String): DlnaLanHttpClient.Response? {
-        val endpoint = device.avTransportControlUrl ?: return null
-        if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return null
+    private fun send(endpoint: URI, action: String, body: String): DlnaLanHttpClient.Response? = try {
+        val response = post(
+            endpoint,
+            mapOf(
+                "Content-Type" to "text/xml; charset=\"utf-8\"",
+                "SOAPAction" to "\"urn:schemas-upnp-org:service:AVTransport:1#$action\""
+            ),
+            body.toByteArray(Charsets.UTF_8)
+        )
+        lastRequestDiagnostic = if (response.statusCode in 200..299) {
+            "HTTP " + response.statusCode
+        } else {
+            "HTTP " + response.statusCode + " (SOAP action rejected)"
+        }
+        response.takeIf { it.statusCode in 200..299 }
+    } catch (error: Exception) {
+        lastRequestDiagnostic = "Request failed (" + error.javaClass.simpleName + ")"
+        null
+    }turn null
         return send(endpoint, action, DlnaSoapMessageBuilder.action(action, arguments))
     }
 
