@@ -31,6 +31,8 @@ internal class DlnaRendererRepository(context: Context) {
             return emptyList()
         }
         var descriptionsFetched = 0
+        var descriptionFailures = 0
+        var lastDescriptionFailure = ""
         var avTransportFound = 0
         val deadline = System.nanoTime() + DESCRIPTION_BUDGET_MS * 1_000_000L
         val renderers = mutableListOf<Renderer>()
@@ -47,7 +49,11 @@ internal class DlnaRendererRepository(context: Context) {
                 response,
                 connectTimeoutMs = perPhaseTimeoutMs,
                 readTimeoutMs = perPhaseTimeoutMs
-            ) ?: continue
+            ) ?: run {
+                descriptionFailures++
+                lastDescriptionFailure = DlnaDeviceDescriptionFetcher.lastFailure
+                continue
+            }
             descriptionsFetched++
             val renderer = Renderer(response.uniqueServiceName, device)
             if (renderer.hasAvTransport) avTransportFound++
@@ -56,7 +62,7 @@ internal class DlnaRendererRepository(context: Context) {
         lastDiagnostic = when {
             avTransportFound > 0 -> "${responses.size} UPnP device response(s); $descriptionsFetched description(s) fetched; $avTransportFound DLNA renderer(s) found"
             descriptionsFetched > 0 -> "${responses.size} UPnP device response(s); $descriptionsFetched description(s) fetched, but none advertise AVTransport (DLNA playback service)"
-            else -> "${responses.size} UPnP response(s) received, but device descriptions could not be fetched or parsed on the LAN"
+            else -> "${responses.size} UPnP response(s); $descriptionFailures description fetch(es) failed. $lastDescriptionFailure"
         }
         return renderers
     }
