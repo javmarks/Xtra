@@ -417,12 +417,13 @@ class ExoPlayerFragment : PlayerFragment() {
         val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             try {
+                val repository = DlnaRendererRepository(appContext)
                 val renderers = withContext(Dispatchers.IO) {
-                    DlnaRendererRepository(appContext).discover().filter { it.hasAvTransport }
+                    repository.discover().filter { it.hasAvTransport }
                 }
                 if (view == null) return@launch
                 if (renderers.isEmpty()) {
-                    Toast.makeText(requireContext(), R.string.no_dlna_renderers, Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireContext(), repository.lastDiagnostic, Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 AlertDialog.Builder(requireContext())
