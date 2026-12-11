@@ -98,6 +98,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Credentials
 import okhttp3.Request
 import org.chromium.net.CronetEngine
@@ -169,11 +170,6 @@ class ExoPlayerService : BasePlaybackService() {
     private var localPlayerWasPlayingBeforeCasting = false
     private var castWifiLock: WifiManager.WifiLock? = null
     private var castCpuWakeLock: PowerManager.WakeLock? = null
-
-    private companion object {
-        const val CAST_START_TIMEOUT_MS = 12_000L
-        const val CAST_STATUS_POLL_INTERVAL_MS = 750L
-    }
 
     private var backupQualities: List<String>? = null
     private var updateQualities = false
@@ -2401,15 +2397,15 @@ class ExoPlayerService : BasePlaybackService() {
             // command; it does not mean the TV actually opened the HLS playlist. Keep
             // local playback and audio untouched until the renderer reports PLAYING.
             var lastTransportState: String? = null
-            val playbackStarted = withTimeout(CAST_START_TIMEOUT_MS) {
+            val playbackStarted = withTimeoutOrNull(CAST_START_TIMEOUT_MS) {
                 while (true) {
                     lastTransportState = controller.getTransportState()
-                    if (lastTransportState == "PLAYING") return@withTimeout true
+                    if (lastTransportState == "PLAYING") return@withTimeoutOrNull true
                     delay(CAST_STATUS_POLL_INTERVAL_MS)
                 }
                 @Suppress("UNREACHABLE_CODE")
                 false
-            }
+            } == true
             if (!playbackStarted) {
                 runCatching { controller.stop() }
                 relay.close()
@@ -3365,6 +3361,9 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     companion object {
+        private const val CAST_START_TIMEOUT_MS = 12_000L
+        private const val CAST_STATUS_POLL_INTERVAL_MS = 750L
+
         const val MULTIVARIANT_PLAYLIST_REGEX = "^usher\\.ttvnw\\.net$"
         const val MEDIA_PLAYLIST_REGEX = "^(?:[a-z0-9-]+\\.playlist\\.(?:live-video|ttvnw)\\.net|video-weaver\\.[a-z0-9-]+\\.hls\\.ttvnw\\.net|[a-z0-9-]+\\.j\\.cloudfront\\.hls\\.ttvnw\\.net)$"
 
