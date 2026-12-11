@@ -4,6 +4,7 @@ import fi.iki.elonen.NanoHTTPD
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.URI
 import java.security.SecureRandom
@@ -103,7 +104,14 @@ internal class HlsRelayHttpServer(
                 length = rewrittenBytes.size.toLong()
                 responseMimeType = "application/vnd.apple.mpegurl"
             } else {
-                body = response.body
+                // NanoHTTPD owns the response stream after handoff. Tie its close
+                // directly to the upstream response so OkHttp resources are released
+                // when the renderer finishes or disconnects.
+                body = object : FilterInputStream(response.body) {
+                    override fun close() {
+                        response.close()
+                    }
+                }
                 length = response.contentLength
                 responseMimeType = mimeType
             }
