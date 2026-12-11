@@ -423,7 +423,23 @@ class ExoPlayerFragment : PlayerFragment() {
                 }
                 if (view == null) return@launch
                 if (renderers.isEmpty()) {
-                    Toast.makeText(requireContext(), repository.lastDiagnostic, Toast.LENGTH_LONG).show()
+                    val diagnostic = repository.lastDiagnostic
+                    requireContext().getAlertDialogBuilder().apply {
+                        setTitle(R.string.cast_to_tv)
+                        setView(NestedScrollView(context).apply {
+                            addView(TextView(context).apply {
+                                text = diagnostic
+                                textSize = 14F
+                                setTextIsSelectable(true)
+                                setPadding(24, 16, 24, 16)
+                            })
+                        })
+                        setNegativeButton(R.string.copy_clip) { _, _ ->
+                            val clipboard = ContextCompat.getSystemService(requireContext(), ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("DLNA discovery diagnostic", diagnostic))
+                        }
+                        setPositiveButton(android.R.string.ok, null)
+                    }.show()
                     return@launch
                 }
                 AlertDialog.Builder(requireContext())
