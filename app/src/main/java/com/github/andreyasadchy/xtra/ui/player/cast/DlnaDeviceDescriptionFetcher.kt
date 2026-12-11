@@ -80,7 +80,8 @@ internal object DlnaDeviceDescriptionFetcher {
 
         val factory = SAXParserFactory.newInstance().apply {
             isNamespaceAware = true
-            isXIncludeAware = false
+            // XInclude is disabled by default. Do not call setXIncludeAware(false):
+            // Android's SAXParserFactory may throw UnsupportedOperationException.
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
             setFeature("http://xml.org/sax/features/external-general-entities", false)
