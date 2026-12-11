@@ -1222,6 +1222,13 @@ object ChatAdapterUtils {
             onFailed()
             return
         }
+        // Glide's fragment request manager requires an attached fragment. A failed
+        // image can schedule a retry after the chat screen has already been closed.
+        // Stop quietly in that case instead of calling Glide.with() on a detached fragment.
+        if (!fragment.isAdded || fragment.isDetached || fragment.isRemoving || fragment.context == null) {
+            onFailed()
+            return
+        }
         val source = sources[index]
         val data: Any = if (source is String && image.thirdParty) {
             GlideUrl(source) { mapOf("User-Agent" to "Xtra/" + BuildConfig.VERSION_NAME) }
@@ -1237,7 +1244,11 @@ object ChatAdapterUtils {
                 override fun onLoadFailed(errorDrawable: Drawable?) {
                     if (image.thirdParty && attempt < 2) {
                         Handler(Looper.getMainLooper()).postDelayed({
-                            loadGlide(fragment, image, sources, index, attempt + 1, onFailed, onLoaded)
+                            if (!fragment.isAdded || fragment.isDetached || fragment.isRemoving || fragment.context == null) {
+                                onFailed()
+                            } else {
+                                loadGlide(fragment, image, sources, index, attempt + 1, onFailed, onLoaded)
+                            }
                         }, 400L * (attempt + 1))
                     } else {
                         loadGlide(fragment, image, sources, index + 1, 0, onFailed, onLoaded)
