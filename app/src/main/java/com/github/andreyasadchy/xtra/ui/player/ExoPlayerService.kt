@@ -2409,10 +2409,16 @@ class ExoPlayerService : BasePlaybackService() {
             if (!playbackStarted) {
                 runCatching { controller.stop() }
                 relay.close()
-                throw IOException(
-                    "TV did not start playback (last state: ${lastTransportState ?: "unavailable"}; " +
-                        controller.lastStatusDiagnostic + ")"
-                )
+                val diagnostic = controller.lastStatusDiagnostic
+                Log.w("XtraCasting", "TV playback start failed: lastState=${lastTransportState ?: "unavailable"}; $diagnostic")
+                val shortDiagnostic = when {
+                    diagnostic.startsWith("HTTP ") && diagnostic.contains("response did not contain") ->
+                        diagnostic.substringBefore(";") + " (no playback state)"
+                    diagnostic.startsWith("HTTP ") ->
+                        diagnostic.substringBefore(";") + " (not PLAYING)"
+                    else -> diagnostic.take(72)
+                }
+                throw IOException("TV did not start: $shortDiagnostic")
             }
 
             withContext(Dispatchers.Main) {
