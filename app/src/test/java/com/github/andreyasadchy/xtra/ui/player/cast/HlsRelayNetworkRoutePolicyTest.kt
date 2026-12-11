@@ -55,9 +55,13 @@ class HlsRelayNetworkRoutePolicyTest {
     }
 
     @Test
-    fun rejectsEveryPlaybackRouteThatCouldBeSilentlyBypassed() {
+    fun allowsCustomProxyPlaylistRouteWithoutDisablingTheProxy() {
+        HlsRelayNetworkRoutePolicy.requireRelayCompatible(HlsRelayPlaybackRoute.CUSTOM_PROXY)
+    }
+
+    @Test
+    fun rejectsUnsupportedPlaybackRoutes() {
         listOf(
-            HlsRelayPlaybackRoute.CUSTOM_PROXY,
             HlsRelayPlaybackRoute.STREAM_PROXY,
             HlsRelayPlaybackRoute.CRONET,
             HlsRelayPlaybackRoute.HTTP_ENGINE,
