@@ -2,6 +2,7 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 
 import java.io.ByteArrayInputStream
 import java.net.URI
+import java.io.StringReader
 import javax.xml.XMLConstants
 import javax.xml.parsers.SAXParserFactory
 import org.xml.sax.Attributes
@@ -82,16 +83,20 @@ internal object DlnaDeviceDescriptionFetcher {
             isNamespaceAware = true
             // XInclude is disabled by default. Do not call setXIncludeAware(false):
             // Android's SAXParserFactory may throw UnsupportedOperationException.
-            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            setFeatureIfSupported(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+            setFeatureIfSupported("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeatureIfSupported("http://xml.org/sax/features/external-general-entities", false)
+            setFeatureIfSupported("http://xml.org/sax/features/external-parameter-entities", false)
+            setFeatureIfSupported("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
         }
         val reader = factory.newSAXParser().xmlReader
-        reader.setFeature("http://xml.org/sax/features/external-general-entities", false)
-        reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-        reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        reader.setFeatureIfSupported("http://xml.org/sax/features/external-general-entities", false)
+        reader.setFeatureIfSupported("http://xml.org/sax/features/external-parameter-entities", false)
+        reader.setFeatureIfSupported("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        // Never resolve an external entity, even when a platform parser lacks a feature above.
+        reader.entityResolver = org.xml.sax.EntityResolver { _, _ ->
+            InputSource(StringReader(""))
+        }
         try {
             reader.setProperty("http://javax.xml.XMLConstants/property/accessExternalDTD", "")
             reader.setProperty("http://javax.xml.XMLConstants/property/accessExternalSchema", "")
@@ -173,6 +178,22 @@ internal object DlnaDeviceDescriptionFetcher {
             baseUrl,
             controlUri
         )
+    }
+
+    private fun SAXParserFactory.setFeatureIfSupported(name: String, value: Boolean) {
+        try {
+            setFeature(name, value)
+        } catch (_: Exception) {
+            // Android parser implementations differ; entity resolution is independently blocked.
+        }
+    }
+
+    private fun org.xml.sax.XMLReader.setFeatureIfSupported(name: String, value: Boolean) {
+        try {
+            setFeature(name, value)
+        } catch (_: Exception) {
+            // Android parser implementations differ; entity resolution is independently blocked.
+        }
     }
 
     private fun resolveSameHost(baseUrl: URI, path: String): URI? {
