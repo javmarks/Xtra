@@ -10,15 +10,19 @@ internal object DlnaSsdp {
     const val MULTICAST_ADDRESS = "239.255.255.250"
     const val PORT = 1900
     const val SEARCH_TARGET = "urn:schemas-upnp-org:device:MediaRenderer:1"
+    val SEARCH_TARGETS = (1..4).map { "urn:schemas-upnp-org:device:MediaRenderer:$it" }
 
-    fun searchRequest(): ByteArray = (
-        "M-SEARCH * HTTP/1.1\r\n" +
-            "HOST: $MULTICAST_ADDRESS:$PORT\r\n" +
-            "MAN: \"ssdp:discover\"\r\n" +
-            "MX: 2\r\n" +
-            "ST: $SEARCH_TARGET\r\n" +
-            "\r\n"
-        ).toByteArray(Charsets.US_ASCII)
+    fun searchRequest(target: String = SEARCH_TARGET): ByteArray {
+        require(target in SEARCH_TARGETS)
+        return (
+            "M-SEARCH * HTTP/1.1\r\n" +
+                "HOST: $MULTICAST_ADDRESS:$PORT\r\n" +
+                "MAN: \"ssdp:discover\"\r\n" +
+                "MX: 2\r\n" +
+                "ST: $target\r\n" +
+                "\r\n"
+            ).toByteArray(Charsets.US_ASCII)
+    }
 
     data class Response(
         val location: URI,
@@ -80,7 +84,7 @@ internal object DlnaSsdp {
         ) return null
 
         val st = headers["st"] ?: return null
-        if (!st.equals(SEARCH_TARGET, ignoreCase = true)) return null
+        if (!SEARCH_TARGETS.any { st.equals(it, ignoreCase = true) }) return null
         val usn = headers["usn"]?.takeIf {
             it.length in 1..512 && it.none { character -> character.isISOControl() }
         } ?: return null
