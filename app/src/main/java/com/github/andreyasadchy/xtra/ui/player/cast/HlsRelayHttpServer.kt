@@ -108,8 +108,30 @@ internal class HlsRelayHttpServer(
                 // directly to the upstream response so OkHttp resources are released
                 // when the renderer finishes or disconnects.
                 body = object : FilterInputStream(response.body) {
-                    override fun close() {
+                    private var upstreamClosed = false
+
+                    private fun closeUpstream() {
+                        synchronized(this) {
+                            if (upstreamClosed) return
+                            upstreamClosed = true
+                        }
                         response.close()
+                    }
+
+                    // NanoHTTPD does not consistently close a response stream after
+                    // reaching EOF. Close the upstream response at EOF as well as when
+                    // the renderer explicitly closes or disconnects the response.
+                    override fun read(): Int = super.read().also { value ->
+                        if (value == -1) closeUpstream()
+                    }
+
+                    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                        super.read(buffer, offset, length).also { count ->
+                            if (count == -1) closeUpstream()
+                        }
+
+                    override fun close() {
+                        closeUpstream()
                     }
                 }
                 length = response.contentLength
