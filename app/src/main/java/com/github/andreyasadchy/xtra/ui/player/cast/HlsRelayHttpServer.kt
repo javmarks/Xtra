@@ -109,6 +109,7 @@ internal class HlsRelayHttpServer(
                 // when the renderer finishes or disconnects.
                 body = object : FilterInputStream(response.body) {
                     private var upstreamClosed = false
+                    private var bytesRead = 0L
 
                     private fun closeUpstream() {
                         synchronized(this) {
@@ -118,17 +119,26 @@ internal class HlsRelayHttpServer(
                         response.close()
                     }
 
-                    // NanoHTTPD does not consistently close a response stream after
-                    // reaching EOF. Close the upstream response at EOF as well as when
-                    // the renderer explicitly closes or disconnects the response.
+                    private fun recordRead(count: Int) {
+                        if (count == -1) {
+                            closeUpstream()
+                        } else if (count > 0 && response.contentLength >= 0) {
+                            bytesRead += count
+                            // NanoHTTPD's fixed-length sender stops after the declared
+                            // byte count and may never issue a final EOF read.
+                            if (bytesRead >= response.contentLength) closeUpstream()
+                        }
+                    }
+
+                    // Close on EOF, declared content-length completion, or renderer
+                    // disconnect. The length check matters because NanoHTTPD may stop
+                    // reading immediately after the final fixed-length byte.
                     override fun read(): Int = super.read().also { value ->
-                        if (value == -1) closeUpstream()
+                        recordRead(if (value == -1) -1 else 1)
                     }
 
                     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                        super.read(buffer, offset, length).also { count ->
-                            if (count == -1) closeUpstream()
-                        }
+                        super.read(buffer, offset, length).also(::recordRead)
 
                     override fun close() {
                         closeUpstream()
