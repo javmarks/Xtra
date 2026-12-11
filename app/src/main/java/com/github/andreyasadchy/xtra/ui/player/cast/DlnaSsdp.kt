@@ -10,7 +10,12 @@ internal object DlnaSsdp {
     const val MULTICAST_ADDRESS = "239.255.255.250"
     const val PORT = 1900
     const val SEARCH_TARGET = "urn:schemas-upnp-org:device:MediaRenderer:1"
-    val SEARCH_TARGETS = (1..4).map { "urn:schemas-upnp-org:device:MediaRenderer:$it" }
+    val SEARCH_TARGETS = buildList {
+        add("upnp:rootdevice")
+        add("ssdp:all")
+        addAll((1..4).map { "urn:schemas-upnp-org:device:MediaRenderer:$it" })
+        add("urn:schemas-upnp-org:service:AVTransport:1")
+    }
 
     fun searchRequest(target: String = SEARCH_TARGET): ByteArray {
         require(target in SEARCH_TARGETS)
