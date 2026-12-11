@@ -54,15 +54,10 @@ internal class DlnaRendererDiscovery(context: Context) {
                 socket.joinGroup(InetSocketAddress(group, DlnaSsdp.PORT), networkInterface)
 
                 try {
-                    val request = DlnaSsdp.searchRequest()
-                    socket.send(
-                        DatagramPacket(
-                            request,
-                            request.size,
-                            group,
-                            DlnaSsdp.PORT
-                        )
-                    )
+                    DlnaSsdp.SEARCH_TARGETS.forEach { target ->
+                        val request = DlnaSsdp.searchRequest(target)
+                        socket.send(DatagramPacket(request, request.size, group, DlnaSsdp.PORT))
+                    }
 
                     val deadline = System.nanoTime() + timeoutMs * 1_000_000L
                     val buffer = ByteArray(MAX_PACKET_BYTES)
