@@ -12,6 +12,11 @@ import org.xml.sax.helpers.DefaultHandler
 /** Fetches a small UPnP device description with strict LAN-only and time/size limits. */
 internal object DlnaDeviceDescriptionFetcher {
 
+    /** Last bounded fetch failure, intended for the user-facing discovery diagnostic. */
+    @Volatile
+    var lastFailure: String = "No description fetch attempted"
+        private set
+
     data class Device(
         val friendlyName: String,
         val udn: String,
@@ -28,6 +33,7 @@ internal object DlnaDeviceDescriptionFetcher {
             readTimeoutMs !in 1..MAX_FETCH_TIMEOUT_MS
         ) return null
         val descriptionUrl = response.location
+        lastFailure = ""
         return try {
             val result = DlnaLanHttpClient.get(
                 descriptionUrl,
@@ -35,14 +41,23 @@ internal object DlnaDeviceDescriptionFetcher {
                 readTimeoutMs,
                 MAX_DESCRIPTION_BYTES
             )
-            if (result.statusCode != 200) return null
+            if (result.statusCode != 200) {
+                lastFailure = "Device description returned HTTP ${result.statusCode}"
+                return null
+            }
             val contentType = result.header("content-type").orEmpty().lowercase()
             if (contentType.isNotEmpty() &&
                 !contentType.contains("xml") &&
                 !contentType.contains("text/plain")
-            ) return null
-            parse(result.body, descriptionUrl)
-        } catch (_: Exception) {
+            ) {
+                lastFailure = "Device description returned an unsupported content type"
+                return null
+            }
+            val device = parse(result.body, descriptionUrl)
+            if (device == null) lastFailure = "Device description XML did not contain a valid device"
+            device
+        } catch (error: Exception) {
+            lastFailure = "Device description request or XML parsing failed (${error.javaClass.simpleName})"
             null
         }
     }
