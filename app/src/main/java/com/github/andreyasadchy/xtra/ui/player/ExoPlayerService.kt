@@ -170,6 +170,11 @@ class ExoPlayerService : BasePlaybackService() {
     private var castWifiLock: WifiManager.WifiLock? = null
     private var castCpuWakeLock: PowerManager.WakeLock? = null
 
+    private companion object {
+        const val CAST_START_TIMEOUT_MS = 12_000L
+        const val CAST_STATUS_POLL_INTERVAL_MS = 750L
+    }
+
     private var backupQualities: List<String>? = null
     private var updateQualities = false
     private var ignorePlaylistUpdate = false
@@ -2345,7 +2350,9 @@ class ExoPlayerService : BasePlaybackService() {
     /**
      * Starts direct HLS relay playback on a selected DLNA renderer.
      * Must be called from Dispatchers.IO; renderer control and upstream requests are blocking.
-     * Only ordinary OkHttp playback without Xtra proxy routes is supported at this stage.
+     * OkHttp HLS and Xtra custom-proxy playlist URLs are supported. Stream-proxy,
+     * Cronet and HTTP Engine routes remain unsupported until their request paths can
+     * be relayed without bypassing the selected transport.
      */
     internal suspend fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
         withContext(Dispatchers.Main) { closeCastingSession() }
@@ -2389,6 +2396,28 @@ class ExoPlayerService : BasePlaybackService() {
                 relay.close()
                 return false
             }
+
+            // A successful SOAP response only confirms that the renderer accepted the
+            // command; it does not mean the TV actually opened the HLS playlist. Keep
+            // local playback and audio untouched until the renderer reports PLAYING.
+            var lastTransportState: String? = null
+            val playbackStarted = withTimeout(CAST_START_TIMEOUT_MS) {
+                while (true) {
+                    lastTransportState = controller.getTransportState()
+                    if (lastTransportState == "PLAYING") return@withTimeout true
+                    delay(CAST_STATUS_POLL_INTERVAL_MS)
+                }
+                @Suppress("UNREACHABLE_CODE")
+                false
+            }
+            if (!playbackStarted) {
+                runCatching { controller.stop() }
+                relay.close()
+                throw IOException(
+                    "TV did not start playback (last state: ${lastTransportState ?: "unavailable"})"
+                )
+            }
+
             withContext(Dispatchers.Main) {
                 synchronized(this@ExoPlayerService) {
                     val localPlayer = secondaryPlayer ?: player
