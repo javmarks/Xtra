@@ -74,7 +74,7 @@ internal class DlnaRendererDiscovery(context: Context) {
                             String(packet.data, packet.offset, packet.length, Charsets.US_ASCII),
                             source
                         ) ?: continue
-                        found.putIfAbsent(response.uniqueServiceName, response)
+                        found.putIfAbsent(response.location.toString(), response)
                     }
                 } finally {
                     try {
