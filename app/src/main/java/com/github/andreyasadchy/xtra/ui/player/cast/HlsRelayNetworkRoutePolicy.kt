@@ -3,8 +3,9 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 import java.net.Proxy
 
 /**
- * Playback transport selected by Xtra. The relay must never silently substitute a
- * direct OkHttp connection for a different playback transport or proxy route.
+ * Playback transport selected by Xtra. Custom proxy mode rewrites the HLS playlist URL
+ * before it reaches the player, so the relay fetches that proxy URL directly. Stream
+ * proxy, Cronet and HTTP Engine paths are not yet supported by the relay.
  */
 internal enum class HlsRelayPlaybackRoute {
     DIRECT_OKHTTP,
@@ -16,8 +17,9 @@ internal enum class HlsRelayPlaybackRoute {
 }
 
 /**
- * Current relay policy is deliberately direct-only. A configured HTTP proxy may resolve
- * the destination remotely, so device-side DNS validation cannot guarantee the final IP.
+ * Custom-proxy playlist URLs are supported because the selected media URI itself points
+ * at the configured proxy endpoint. The relay still validates every fetched host and does
+ * not silently replace stream-proxy or alternate network-library routes.
  */
 internal object HlsRelayNetworkRoutePolicy {
 
@@ -40,7 +42,10 @@ internal object HlsRelayNetworkRoutePolicy {
     }
 
     fun requireRelayCompatible(route: HlsRelayPlaybackRoute) {
-        require(route == HlsRelayPlaybackRoute.DIRECT_OKHTTP) {
+        require(
+            route == HlsRelayPlaybackRoute.DIRECT_OKHTTP ||
+                route == HlsRelayPlaybackRoute.CUSTOM_PROXY
+        ) {
             "HLS relay is unavailable for the selected playback network route"
         }
     }
