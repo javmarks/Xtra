@@ -19,11 +19,19 @@ internal class DlnaRendererRepository(context: Context) {
     }
 
     private val discovery = DlnaRendererDiscovery(context)
+    var lastDiagnostic: String = "Discovery has not run"
+        private set
 
     fun discover(timeoutMs: Int = DEFAULT_SCAN_TIMEOUT_MS): List<Renderer> {
         require(timeoutMs in 1..MAX_SCAN_TIMEOUT_MS)
-        val responses = discovery.discover(timeoutMs)
-            .take(MAX_RENDERERS_TO_DESCRIBE)
+        val discoveredResponses = discovery.discover(timeoutMs)
+        val responses = discoveredResponses.take(MAX_RENDERERS_TO_DESCRIBE)
+        if (responses.isEmpty()) {
+            lastDiagnostic = discovery.lastDiagnostic
+            return emptyList()
+        }
+        var descriptionsFetched = 0
+        var avTransportFound = 0
         val deadline = System.nanoTime() + DESCRIPTION_BUDGET_MS * 1_000_000L
         val renderers = mutableListOf<Renderer>()
 
@@ -40,7 +48,15 @@ internal class DlnaRendererRepository(context: Context) {
                 connectTimeoutMs = perPhaseTimeoutMs,
                 readTimeoutMs = perPhaseTimeoutMs
             ) ?: continue
-            renderers += Renderer(response.uniqueServiceName, device)
+            descriptionsFetched++
+            val renderer = Renderer(response.uniqueServiceName, device)
+            if (renderer.hasAvTransport) avTransportFound++
+            renderers += renderer
+        }
+        lastDiagnostic = when {
+            avTransportFound > 0 -> "${responses.size} UPnP device response(s); $descriptionsFetched description(s) fetched; $avTransportFound DLNA renderer(s) found"
+            descriptionsFetched > 0 -> "${responses.size} UPnP device response(s); $descriptionsFetched description(s) fetched, but none advertise AVTransport (DLNA playback service)"
+            else -> "${responses.size} UPnP response(s) received, but device descriptions could not be fetched or parsed on the LAN"
         }
         return renderers
     }
