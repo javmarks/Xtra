@@ -49,7 +49,8 @@ internal class DlnaRendererRepository(context: Context) {
                 response,
                 connectTimeoutMs = perPhaseTimeoutMs,
                 readTimeoutMs = perPhaseTimeoutMs
-            ) ?: run {
+            )
+            if (device == null) {
                 descriptionFailures++
                 lastDescriptionFailure = DlnaDeviceDescriptionFetcher.lastFailure
                 continue
