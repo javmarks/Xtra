@@ -135,7 +135,10 @@ internal object DlnaDeviceDescriptionFetcher {
                     captureText.setLength(0)
                 }
                 if (name == "service" && inService && depth == serviceDepth) {
-                    if (avTransportPath == null && serviceType == AV_TRANSPORT_SERVICE) {
+                    val serviceVersion = serviceType
+                        ?.takeIf { it.startsWith(AV_TRANSPORT_SERVICE_PREFIX, ignoreCase = true) }
+                        ?.substringAfterLast(":")?.toIntOrNull()
+                    if (avTransportPath == null && serviceVersion != null && serviceVersion >= 1) {
                         avTransportPath = controlPath
                     }
                     inService = false
@@ -168,8 +171,8 @@ internal object DlnaDeviceDescriptionFetcher {
         return resolved
     }
 
-    private const val AV_TRANSPORT_SERVICE =
-        "urn:schemas-upnp-org:service:AVTransport:1"
+    private const val AV_TRANSPORT_SERVICE_PREFIX =
+        "urn:schemas-upnp-org:service:AVTransport:"
     private const val CONNECT_TIMEOUT_MS = 2_000
     private const val READ_TIMEOUT_MS = 2_000
     private const val MAX_DESCRIPTION_BYTES = 512 * 1024
