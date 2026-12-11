@@ -2410,7 +2410,8 @@ class ExoPlayerService : BasePlaybackService() {
                 runCatching { controller.stop() }
                 relay.close()
                 throw IOException(
-                    "TV did not start playback (last state: ${lastTransportState ?: "unavailable"})"
+                    "TV did not start playback (last state: ${lastTransportState ?: "unavailable"}; " +
+                        controller.lastStatusDiagnostic + ")"
                 )
             }
 
