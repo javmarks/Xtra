@@ -415,7 +415,6 @@
             android:id="@+id/messageView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:animateLayoutChanges="true"
             android:orientation="horizontal"
             android:visibility="gone"
             app:layout_constraintBottom_toTopOf="@id/emoteMenu"
@@ -424,8 +423,9 @@
             <MultiAutoCompleteTextView
                 android:id="@+id/editText"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:minHeight="48dp"
                 android:completionThreshold="1"
                 android:imeOptions="actionSend|flagNoFullscreen"
                 android:importantForAutofill="no"
@@ -436,7 +436,7 @@
             <ImageButton
                 android:id="@+id/clear"
                 android:layout_width="50dp"
-                android:layout_height="match_parent"
+                android:layout_height="48dp"
                 android:background="?android:selectableItemBackground"
                 android:src="@drawable/baseline_backspace_black_24"
                 android:visibility="gone"
@@ -446,7 +446,7 @@
             <ImageButton
                 android:id="@+id/emotes"
                 android:layout_width="50dp"
-                android:layout_height="match_parent"
+                android:layout_height="48dp"
                 android:background="?android:selectableItemBackground"
                 android:src="@drawable/ic_tag_faces_black_24dp"
                 app:tint="?attr/colorControlNormal"
@@ -455,7 +455,7 @@
             <ImageButton
                 android:id="@+id/send"
                 android:layout_width="50dp"
-                android:layout_height="match_parent"
+                android:layout_height="48dp"
                 android:background="?android:selectableItemBackground"
                 android:src="@drawable/ic_send_black_24dp"
                 android:visibility="gone"
