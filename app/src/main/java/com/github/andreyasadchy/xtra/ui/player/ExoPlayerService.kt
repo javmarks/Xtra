@@ -2411,13 +2411,9 @@ class ExoPlayerService : BasePlaybackService() {
                 relay.close()
                 val diagnostic = controller.lastStatusDiagnostic
                 Log.w("XtraCasting", "TV playback start failed: lastState=${lastTransportState ?: "unavailable"}; $diagnostic")
-                val shortDiagnostic = when {
-                    diagnostic.startsWith("HTTP ") && diagnostic.contains("response did not contain") ->
-                        diagnostic.substringBefore(";") + " (no playback state)"
-                    diagnostic.startsWith("HTTP ") ->
-                        diagnostic.substringBefore(";") + " (not PLAYING)"
-                    else -> diagnostic.take(72)
-                }
+                // Preserve the bounded response-shape details in the user-copyable error.
+                // The controller never includes XML values, URLs or signed tokens here.
+                val shortDiagnostic = diagnostic.take(200)
                 throw IOException("TV did not start: $shortDiagnostic")
             }
 
