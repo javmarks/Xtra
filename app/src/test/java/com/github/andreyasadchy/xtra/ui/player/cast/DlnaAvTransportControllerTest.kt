@@ -93,6 +93,27 @@ class DlnaAvTransportControllerTest {
     }
 
     @Test
+    fun exposesSafeResponseShapeWhenTransportStateIsMissing() {
+        val endpoint = URI("http://192.168.1.30:1400/control")
+        val device = DlnaDeviceDescriptionFetcher.Device(
+            "TV", "uuid:test", URI("http://192.168.1.30:1400/description.xml"), endpoint
+        )
+        val xml = """<root><VendorStatus>private-value</VendorStatus></root>"""
+        val controller = DlnaAvTransportController(device, URI("http://192.168.1.20:4321")) { _, _, _ ->
+            DlnaLanHttpClient.Response(
+                200,
+                mapOf("content-type" to "text/xml; charset=utf-8"),
+                xml.toByteArray()
+            )
+        }
+
+        assertEquals(null, controller.getTransportState())
+        assertTrue(controller.lastStatusDiagnostic.contains("HTTP 200"))
+        assertTrue(controller.lastStatusDiagnostic.contains("VendorStatus"))
+        assertFalse(controller.lastStatusDiagnostic.contains("private-value"))
+    }
+
+    @Test
     fun queriesRendererTransportStateAndPosition() {
         val endpoint = URI("http://192.168.1.30:1400/control")
         val device = DlnaDeviceDescriptionFetcher.Device(
