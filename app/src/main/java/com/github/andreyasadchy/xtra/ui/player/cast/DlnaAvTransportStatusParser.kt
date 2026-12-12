@@ -19,6 +19,28 @@ internal object DlnaAvTransportStatusParser {
         return value?.takeIf { it.matches(Regex("[A-Z_]{1,32}")) }
     }
 
+    /**
+     * Returns bounded XML structure metadata for diagnostics. Element text, attributes,
+     * URLs and signed tokens are deliberately never included.
+     */
+    fun responseShape(xml: ByteArray): String {
+        val document = parse(xml) ?: return "unparseable XML (" + xml.size + " bytes)"
+        val root = document.documentElement?.let(::elementName) ?: return "empty XML document"
+        val names = linkedSetOf<String>()
+        val nodes = document.getElementsByTagName("*")
+        for (index in 0 until minOf(nodes.length, MAX_DIAGNOSTIC_ELEMENTS)) {
+            val node = nodes.item(index) ?: continue
+            names += elementName(node)
+        }
+        return "root=$root; elements=" + names.take(MAX_DIAGNOSTIC_NAMES).joinToString(",")
+    }
+
+    private fun elementName(node: org.w3c.dom.Node): String {
+        val raw = node.localName ?: node.nodeName.substringAfter(':')
+        return raw.take(48).filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+            .ifBlank { "unknown" }
+    }
+
     fun position(xml: ByteArray): DlnaPlaybackPosition? {
         val document = parse(xml) ?: return null
         val position = document.getElementsByTagNameNS("*", "RelTime").item(0)?.textContent
@@ -68,5 +90,7 @@ internal object DlnaAvTransportStatusParser {
     }
 
     private const val MAX_RESPONSE_BYTES = 16 * 1024
+    private const val MAX_DIAGNOSTIC_ELEMENTS = 64
+    private const val MAX_DIAGNOSTIC_NAMES = 8
     private val TIME_PATTERN = Regex("(\\d+):([0-5]\\d):([0-5]\\d)(?:\\.(\\d+))?")
 }
