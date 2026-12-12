@@ -44,7 +44,13 @@ internal class DlnaAvTransportController(
         }
         val state = DlnaAvTransportStatusParser.transportState(response.body)
         lastStatusDiagnostic = if (state == null) {
-            "HTTP " + response.statusCode + "; response did not contain a valid CurrentTransportState"
+            val contentType = response.header("content-type")
+                ?.substringBefore(';')?.take(64)?.filter { it.isLetterOrDigit() || it in "/.+-_" }
+                ?: "missing"
+            "HTTP " + response.statusCode +
+                "; no CurrentTransportState; bytes=" + response.body.size +
+                "; contentType=" + contentType +
+                "; " + DlnaAvTransportStatusParser.responseShape(response.body)
         } else {
             "HTTP " + response.statusCode + "; state=" + state
         }
