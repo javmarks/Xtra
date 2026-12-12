@@ -2,6 +2,8 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DlnaAvTransportStatusParserTest {
@@ -31,4 +33,23 @@ class DlnaAvTransportStatusParserTest {
         assertNull(DlnaAvTransportStatusParser.transportState(state.toByteArray()))
         assertNull(DlnaAvTransportStatusParser.position(position.toByteArray()))
     }
+    @Test
+    fun reportsOnlyBoundedElementNamesForUnexpectedSoapResponses() {
+        val xml = """<s:Envelope xmlns:s="urn:soap"><s:Body><u:GetTransportInfoResponse xmlns:u="urn:av"><UnexpectedState>private-value</UnexpectedState><Other>https://example.test/signed?token=secret</Other></u:GetTransportInfoResponse></s:Body></s:Envelope>"""
+        val shape = DlnaAvTransportStatusParser.responseShape(xml.toByteArray())
+        assertTrue(shape.contains("root=Envelope"))
+        assertTrue(shape.contains("GetTransportInfoResponse"))
+        assertTrue(shape.contains("UnexpectedState"))
+        assertFalse(shape.contains("private-value"))
+        assertFalse(shape.contains("token=secret"))
+    }
+
+    @Test
+    fun identifiesMalformedXmlWithoutEchoingItsContents() {
+        val xml = """<root><secret>do-not-log</root>"""
+        val shape = DlnaAvTransportStatusParser.responseShape(xml.toByteArray())
+        assertTrue(shape.startsWith("unparseable XML"))
+        assertFalse(shape.contains("do-not-log"))
+    }
+
 }
