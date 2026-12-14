@@ -66,28 +66,30 @@ internal class HlsRelayHttpServer(
         val upstreamUri = registry.resolve(parts[1])
             ?: return textResponse(Response.Status.NOT_FOUND, "Resource expired")
 
-        val kind = when {
-            upstreamUri.path.orEmpty().lowercase().endsWith(".m3u8") -> "playlist"
-            upstreamUri.path.orEmpty().lowercase().matches(Regex(".*\\.(ts|m4s|mp4|aac|m4a|mp3|cmfv|cmfa)$")) -> "segment"
-            else -> "other"
-        }
-        diagnostics?.event("TV_GET kind=$kind")
+        val guessedKind = classifyResource(upstreamUri, null)
+        diagnostics?.event("TV_GET requestedPath=" + safeDiagnosticPath(upstreamUri.path.orEmpty()))
         val headers = HlsRelayRequestHeaders.upstreamHeaders(session.headers)
         val response = try {
             upstream.fetch(upstreamUri, headers)
         } catch (error: Exception) {
-            diagnostics?.relayRequestFailed(kind, error.javaClass.simpleName + ": " + (error.message ?: "no details"))
+            diagnostics?.relayRequestFailed(guessedKind, error.javaClass.simpleName + ": " + (error.message ?: "no details"))
             // Policy rejections and unexpected adapter failures must become a bounded
             // relay error, not escape the NanoHTTPD request thread.
             return textResponse(RelayStatus(502, "Bad Gateway"), "Upstream request failed")
         }
-        diagnostics?.relayRequest(kind, response.statusCode, response.contentLength, response.statusCode in 200..299)
 
         val mimeType = response.contentType?.substringBefore(';')?.trim()
             ?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
+        val effectiveUri = response.effectiveUri ?: upstreamUri
+        // Twitch/custom-proxy URLs do not always retain media-file extensions. Use
+        // the upstream MIME type as well, otherwise real HLS resources are all counted
+        // as "other" and the cast can falsely look successful without media payload.
+        val kind = classifyResource(effectiveUri, mimeType)
+        diagnostics?.event("TV_RESOURCE kind=$kind mime=$mimeType declaredLength=" + response.contentLength +
+            " path=" + safeDiagnosticPath(effectiveUri.path.orEmpty()))
+        diagnostics?.relayRequest(kind, response.statusCode, response.contentLength, response.statusCode in 200..299)
         // Only successful playlists are consumed and rewritten. Non-success responses,
         // including playlist 4xx/5xx bodies, must remain open for NanoHTTPD to transmit.
-        val effectiveUri = response.effectiveUri ?: upstreamUri
         val rewritePlaylist = isPlaylist(upstreamUri, mimeType) ||
             isPlaylist(effectiveUri, mimeType)
         val shouldRewritePlaylist = rewritePlaylist && response.statusCode in 200..299
@@ -132,11 +134,12 @@ internal class HlsRelayHttpServer(
                     private fun recordRead(count: Int) {
                         if (count == -1) {
                             closeUpstream()
-                        } else if (count > 0 && response.contentLength >= 0) {
+                        } else if (count > 0) {
+                            diagnostics?.relayBytes(kind, count)
                             bytesRead += count
                             // NanoHTTPD's fixed-length sender stops after the declared
                             // byte count and may never issue a final EOF read.
-                            if (bytesRead >= response.contentLength) closeUpstream()
+                            if (response.contentLength >= 0 && bytesRead >= response.contentLength) closeUpstream()
                         }
                     }
 
@@ -190,6 +193,25 @@ internal class HlsRelayHttpServer(
         stop()
         registry.clear()
     }
+
+    private fun classifyResource(uri: URI, mimeType: String?): String {
+        val path = uri.path.orEmpty().lowercase()
+        val mime = mimeType.orEmpty().substringBefore(';').trim().lowercase()
+        if (path.endsWith(".m3u8") || mime in setOf(
+                "application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl"
+            )
+        ) return "playlist"
+        if (path.matches(Regex(".*\\.(ts|m4s|mp4|aac|m4a|mp3|cmfv|cmfa|m4v|webm)$")) ||
+            mime.startsWith("video/") || mime.startsWith("audio/")
+        ) return "segment"
+        return "other"
+    }
+
+    /** Keep query strings and long opaque token-like path components out of diagnostics. */
+    private fun safeDiagnosticPath(path: String): String =
+        path.split('/').joinToString("/") { part ->
+            if (part.length >= 32 && part.matches(Regex("[A-Za-z0-9_-]+"))) "<redacted>" else part
+        }.takeLast(120)
 
     private fun isPlaylist(uri: URI, mimeType: String): Boolean {
         val normalized = mimeType.substringBefore(';').trim().lowercase()
