@@ -73,10 +73,12 @@ class HlsRelayPlaylistRewriterTest {
     @Test
     fun stripsOptionalSessionDataFromMasterPlaylistButKeepsVariants() {
         val requested = mutableListOf<String>()
-        val playlist = "#EXTM3U\\n" +
-            "#EXT-X-SESSION-DATA:DATA-ID=\\"com.example.info\\",VALUE=\\"metadata\\"\\n" +
-            "#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720\\n" +
-            "variant-720.m3u8\\n"
+        val playlist = """
+            #EXTM3U
+            #EXT-X-SESSION-DATA:DATA-ID="com.example.info",VALUE="metadata"
+            #EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720
+            variant-720.m3u8
+        """.trimIndent()
 
         val rewritten = HlsRelayPlaylistRewriter.rewrite(
             playlist,
