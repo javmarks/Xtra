@@ -39,6 +39,37 @@ class DlnaAvTransportControllerTest {
     }
 
     @Test
+    fun queriesConnectionManagerSinkFormatsWithCorrectServiceAction() {
+        val avEndpoint = URI("http://192.168.1.30:1400/control")
+        val cmEndpoint = URI("http://192.168.1.30:1400/connectionmanager")
+        val description = URI("http://192.168.1.30:1400/description.xml")
+        val device = DlnaDeviceDescriptionFetcher.Device(
+            "TV", "uuid:test", description, avEndpoint, cmEndpoint
+        )
+        var requestedEndpoint: URI? = null
+        var requestedAction: String? = null
+        var requestedBody = ""
+        val controller = DlnaAvTransportController(device, URI("http://192.168.1.20:4321")) { uri, headers, body ->
+            requestedEndpoint = uri
+            requestedAction = headers["SOAPAction"]
+            requestedBody = body.toString(Charsets.UTF_8)
+            val xml = """<root><Sink>http-get:*:application/vnd.apple.mpegurl:*,http-get:*:video/mp2t:*</Sink></root>"""
+            DlnaLanHttpClient.Response(200, emptyMap(), xml.toByteArray())
+        }
+
+        assertEquals(
+            listOf("application/vnd.apple.mpegurl", "video/mp2t"),
+            controller.getSinkProtocolInfo()
+        )
+        assertEquals(cmEndpoint, requestedEndpoint)
+        assertEquals(
+            "\"urn:schemas-upnp-org:service:ConnectionManager:1#GetProtocolInfo\"",
+            requestedAction
+        )
+        assertTrue(requestedBody.contains("<u:GetProtocolInfo"))
+    }
+
+    @Test
     fun rejectsExternalMediaUrlBeforeSendingRendererRequest() {
         val endpoint = URI("http://192.168.1.30:1400/control")
         val device = DlnaDeviceDescriptionFetcher.Device(
