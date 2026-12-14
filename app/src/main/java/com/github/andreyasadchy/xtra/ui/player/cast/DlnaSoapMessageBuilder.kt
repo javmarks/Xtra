@@ -15,6 +15,12 @@ internal object DlnaSoapMessageBuilder {
         )
     }
 
+    fun connectionManagerGetProtocolInfo(): String = envelope(
+        "GetProtocolInfo",
+        "<Source></Source><Sink></Sink>",
+        "urn:schemas-upnp-org:service:ConnectionManager:1"
+    )
+
     fun play(): String = envelope(
         "Play",
         "<InstanceID>0</InstanceID><Speed>1</Speed>"
@@ -41,11 +47,15 @@ internal object DlnaSoapMessageBuilder {
         """.trimIndent()
     }
 
-    private fun envelope(action: String, arguments: String): String =
+    private fun envelope(
+        action: String,
+        arguments: String,
+        serviceType: String = "urn:schemas-upnp-org:service:AVTransport:1"
+    ): String =
         """<?xml version="1.0" encoding="utf-8"?>
            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
              s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
-             <s:Body><u:$action xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+             <s:Body><u:$action xmlns:u="$serviceType">
                $arguments
              </u:$action></s:Body>
            </s:Envelope>""".trimIndent()
