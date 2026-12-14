@@ -159,7 +159,6 @@ internal object DlnaDeviceDescriptionFetcher {
                 }
                 if (name == "service" && inService && depth == serviceDepth) {
                     val serviceVersion = serviceType
-                        ?.takeIf { it.startsWith(AV_TRANSPORT_SERVICE_PREFIX, ignoreCase = true) }
                         ?.substringAfterLast(":")?.toIntOrNull()
                     if (serviceVersion != null && serviceVersion >= 1) {
                         when {
