@@ -54,7 +54,7 @@ internal class HlsRelayDiagnostics {
     fun relayBytes(kind: String, count: Int) {
         if (count <= 0) return
         bytesDelivered += count
-        if (kind == "segment") mediaBytesDelivered += count
+        if (kind != "playlist") mediaBytesDelivered += count
     }
 
     @Synchronized
@@ -94,7 +94,7 @@ internal class HlsRelayDiagnostics {
             appendLine("TV transport state: " + lastTransportState)
             appendLine("TV position/duration: " + lastPosition)
             appendLine("Relay requests: playlists=" + playlistRequests + ", segments=" + segmentRequests + ", other=" + otherRequests)
-            appendLine("Relay responses: success=" + relaySuccesses + ", failures=" + relayFailures + ", bytesDelivered=" + bytesDelivered + ", mediaBytesDelivered=" + mediaBytesDelivered)
+            appendLine("Relay responses: success=" + relaySuccesses + ", failures=" + relayFailures + ", bytesDelivered=" + bytesDelivered + ", nonPlaylistBytesDelivered=" + mediaBytesDelivered)
             appendLine("Event trail (oldest first):")
             if (events.isEmpty()) appendLine("No events recorded") else events.forEach { appendLine(it) }
         }.trim()
