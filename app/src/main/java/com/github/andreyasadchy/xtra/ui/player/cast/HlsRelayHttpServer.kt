@@ -95,15 +95,18 @@ internal class HlsRelayHttpServer(
         val shouldRewritePlaylist = rewritePlaylist && response.statusCode in 200..299
 
         var handedOffToNanoHttpd = false
+        var playlistStage = "not_started"
         try {
             val body: InputStream
             val length: Long
             val responseMimeType: String
             if (shouldRewritePlaylist) {
+                playlistStage = "read_body"
                 val playlistBytes = readBounded(response.body, MAX_PLAYLIST_BYTES)
                     ?: return textResponse(RelayStatus(502, "Bad Gateway"), "Playlist exceeds size limit")
                 val playlistText = playlistBytes.toString(Charsets.UTF_8)
                 diagnostics?.event(describePlaylist(playlistText, playlistBytes.size))
+                playlistStage = "rewrite_resources"
                 val sessionDataTags = playlistText.lineSequence().count {
                     it.trimStart().startsWith("#EXT-X-SESSION-DATA:", ignoreCase = true)
                 }
@@ -117,6 +120,7 @@ internal class HlsRelayHttpServer(
                     val resourceId = registry.register(remoteUri)
                     "${advertisedBaseUrl().trimEnd('/')}/$sessionToken/$resourceId"
                 }
+                playlistStage = "simplify_master"
                 val compatibleMaster = HlsRelayPlaylistRewriter.simplifyMasterPlaylistForDlna(rewrittenResources)
                 if (compatibleMaster.variantCount > 1) {
                     diagnostics?.event(
@@ -124,8 +128,10 @@ internal class HlsRelayHttpServer(
                     )
                 }
                 val rewritten = compatibleMaster.playlist
+                playlistStage = "serialize_playlist"
                 val rewrittenBytes = rewritten.toByteArray(Charsets.UTF_8)
                 diagnostics?.event("PLAYLIST_REWRITTEN bytes=" + rewrittenBytes.size)
+                diagnostics?.event("PLAYLIST_PIPELINE_COMPLETE type=" + if (compatibleMaster.variantCount > 0) "master" else "media")
                 body = ByteArrayInputStream(rewrittenBytes)
                 length = rewrittenBytes.size.toLong()
                 responseMimeType = "application/vnd.apple.mpegurl"
@@ -185,7 +191,12 @@ internal class HlsRelayHttpServer(
             relayResponse.addHeader("Cache-Control", "no-store")
             handedOffToNanoHttpd = !shouldRewritePlaylist
             return relayResponse
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (shouldRewritePlaylist) {
+                // Keep diagnostics useful without exposing upstream URLs, query tokens,
+                // or exception messages that may contain credentials.
+                diagnostics?.event("PLAYLIST_PROCESSING_FAILED stage=$playlistStage type=${error.javaClass.simpleName}")
+            }
             return textResponse(RelayStatus(502, "Bad Gateway"), "Unable to process upstream response")
         } finally {
             // A rewritten playlist is fully buffered and can be closed immediately.
