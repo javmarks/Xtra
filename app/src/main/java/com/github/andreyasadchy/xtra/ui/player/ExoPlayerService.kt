@@ -2442,7 +2442,22 @@ class ExoPlayerService : BasePlaybackService() {
                 throw IOException("TV did not start: $shortDiagnostic")
             }
 
-            hlsRelayDiagnostics.event("TV_REPORTED_PLAYING; local player will be muted")
+            // PLAYING is only the receiver's control-state claim. Some TVs report it
+            // while their player remains on 00:00 and never consumes media. Do not mute
+            // the phone until at least one actual audio/video segment byte is delivered.
+            val mediaArrived = withTimeoutOrNull(CAST_MEDIA_PAYLOAD_TIMEOUT_MS) {
+                while (!hlsRelayDiagnostics.hasMediaPayload()) delay(200)
+                true
+            } == true
+            if (!mediaArrived) {
+                hlsRelayDiagnostics.event("TV_PLAYING_WITHOUT_MEDIA; no audio/video segment bytes delivered")
+                hlsRelayDiagnostics.finish("TV reported PLAYING but no media payload arrived")
+                runCatching { controller.stop() }
+                relay.close()
+                throw IOException("TV reported PLAYING but did not request or receive video/audio data")
+            }
+
+            hlsRelayDiagnostics.event("TV_MEDIA_PAYLOAD_RECEIVED; local player will now be muted")
             withContext(Dispatchers.Main) {
                 synchronized(this@ExoPlayerService) {
                     val localPlayer = secondaryPlayer ?: player
@@ -3407,6 +3422,7 @@ class ExoPlayerService : BasePlaybackService() {
 
     companion object {
         private const val CAST_START_TIMEOUT_MS = 12_000L
+        private const val CAST_MEDIA_PAYLOAD_TIMEOUT_MS = 8_000L
         private const val CAST_STATUS_POLL_INTERVAL_MS = 750L
 
         const val MULTIVARIANT_PLAYLIST_REGEX = "^usher\\.ttvnw\\.net$"
