@@ -104,6 +104,12 @@ internal class HlsRelayHttpServer(
                     ?: return textResponse(RelayStatus(502, "Bad Gateway"), "Playlist exceeds size limit")
                 val playlistText = playlistBytes.toString(Charsets.UTF_8)
                 diagnostics?.event(describePlaylist(playlistText, playlistBytes.size))
+                val sessionDataTags = playlistText.lineSequence().count {
+                    it.trimStart().startsWith("#EXT-X-SESSION-DATA:", ignoreCase = true)
+                }
+                if (sessionDataTags > 0) {
+                    diagnostics?.event("PLAYLIST_COMPAT removedSessionData=$sessionDataTags")
+                }
                 val rewritten = HlsRelayPlaylistRewriter.rewrite(
                     playlistText,
                     effectiveUri.toString()
