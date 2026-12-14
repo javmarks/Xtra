@@ -44,7 +44,12 @@ internal object HlsRelayPlaylistRewriter {
 
         return nonLineBreak.replace(playlist) { match ->
             val line = match.value
-            if (line.startsWith("#")) {
+            // EXT-X-SESSION-DATA is optional master-playlist metadata, not a
+            // playback resource. Some embedded DLNA parsers reject this tag
+            // instead of ignoring it, so omit it from the renderer-facing copy.
+            if (line.trimStart().startsWith("#EXT-X-SESSION-DATA:", ignoreCase = true)) {
+                ""
+            } else if (line.startsWith("#")) {
                 uriAttribute.replace(line) { attribute ->
                     val original = attribute.groupValues[2]
                     val rewritten = rewriteReference(baseUri, original, localUrlForRemote)
