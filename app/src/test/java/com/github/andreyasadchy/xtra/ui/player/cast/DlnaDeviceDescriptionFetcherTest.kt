@@ -23,6 +23,10 @@ class DlnaDeviceDescriptionFetcherTest {
                     <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
                     <controlURL>/upnp/control/avtransport</controlURL>
                   </service>
+                  <service>
+                    <serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType>
+                    <controlURL>/upnp/control/connectionmanager</controlURL>
+                  </service>
                 </serviceList>
               </device>
             </root>
@@ -35,6 +39,10 @@ class DlnaDeviceDescriptionFetcherTest {
         assertEquals(
             URI("http://192.168.1.40:8200/upnp/control/avtransport"),
             device?.avTransportControlUrl
+        )
+        assertEquals(
+            URI("http://192.168.1.40:8200/upnp/control/connectionmanager"),
+            device?.connectionManagerControlUrl
         )
     }
 
