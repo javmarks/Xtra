@@ -2407,6 +2407,16 @@ class ExoPlayerService : BasePlaybackService() {
                 "Unable to determine the phone's local network address"
             }
             val controller = DlnaAvTransportController(renderer.device, relayBase)
+            val sinkFormats = controller.getSinkProtocolInfo()
+            when {
+                sinkFormats == null -> hlsRelayDiagnostics.event("DLNA_PROTOCOL_INFO unavailable; ConnectionManager service not advertised")
+                sinkFormats.isEmpty() -> hlsRelayDiagnostics.event("DLNA_PROTOCOL_INFO query failed or returned no Sink formats")
+                else -> {
+                    val hls = sinkFormats.filter { it.contains("mpegurl") }
+                    val transport = sinkFormats.filter { it == "video/mp2t" || it == "video/mpeg" }
+                    hlsRelayDiagnostics.event("DLNA_PROTOCOL_INFO sinkFormats=${sinkFormats.size} hls=${hls.joinToString(",").ifBlank { "no" }} transport=${transport.joinToString(",").ifBlank { "no" }}")
+                }
+            }
             hlsRelayDiagnostics.event("SOAP_SET_URI_AND_PLAY_BEGIN")
             if (!controller.setUriAndPlay(relayUrl, title ?: channelName ?: "Xtra")) {
                 hlsRelayDiagnostics.event("SOAP_SET_URI_AND_PLAY_REJECTED")
