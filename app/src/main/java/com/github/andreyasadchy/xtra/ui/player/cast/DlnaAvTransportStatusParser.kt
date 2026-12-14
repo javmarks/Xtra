@@ -1,8 +1,10 @@
 package com.github.andreyasadchy.xtra.ui.player.cast
 
 import java.io.ByteArrayInputStream
+import java.io.StringReader
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
+import org.xml.sax.InputSource
 import org.xml.sax.SAXParseException
 import org.xml.sax.helpers.DefaultHandler
 
@@ -69,15 +71,21 @@ internal object DlnaAvTransportStatusParser {
                 // XInclude is disabled by default. Do not call setXIncludeAware(false):
                 // some Android XML providers throw UnsupportedOperationException for it.
                 isExpandEntityReferences = false
-                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+                // Some Android JAXP providers reject standard features with
+                // ParserConfigurationException. Apply supported hardening features
+                // without making parser construction depend on optional capabilities.
+                runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+                runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+                runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
                 // Android XML providers vary in support for these optional JAXP attributes.
                 runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
                 runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
             }
             val builder = factory.newDocumentBuilder().apply {
+                // Never resolve external entities, even if this provider does not
+                // support one or more of the optional JAXP security features above.
+                setEntityResolver { _, _ -> InputSource(StringReader("")) }
                 // Suppress the parser's default stderr output.
                 setErrorHandler(object : DefaultHandler() {
                     override fun fatalError(exception: SAXParseException) {
