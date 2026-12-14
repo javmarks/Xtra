@@ -33,6 +33,28 @@ internal class DlnaAvTransportController(
         return started
     }
 
+    /** Queries the renderer's advertised sink formats without changing playback state. */
+    @Synchronized
+    fun getSinkProtocolInfo(): List<String>? {
+        val endpoint = device.connectionManagerControlUrl ?: return null
+        if (!isRendererEndpoint(endpoint, device.descriptionUrl)) return null
+        val response = try {
+            val result = post(
+                endpoint,
+                mapOf(
+                    "Content-Type" to "text/xml; charset=\\"utf-8\\"",
+                    "SOAPAction" to "\\"urn:schemas-upnp-org:service:ConnectionManager:1#GetProtocolInfo\\""
+                ),
+                DlnaSoapMessageBuilder.connectionManagerGetProtocolInfo().toByteArray(Charsets.UTF_8)
+            )
+            if (result.statusCode !in 200..299) return emptyList()
+            result
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return DlnaAvTransportStatusParser.sinkContentFormats(response.body)
+    }
+
     /** Bounded reason the most recent AVTransport status request could not be read. */
     @Volatile
     var lastStatusDiagnostic: String = "No status request attempted"
