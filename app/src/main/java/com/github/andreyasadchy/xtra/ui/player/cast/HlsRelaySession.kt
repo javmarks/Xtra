@@ -9,6 +9,7 @@ import java.net.URI
  */
 internal class HlsRelaySession(
     private val upstream: HlsRelayHttpServer.UpstreamFetcher,
+    private val diagnostics: HlsRelayDiagnostics? = null,
     private val localAddress: () -> Inet4Address? = { HlsRelayLanAddress.findAdvertisableAddress() }
 ) : AutoCloseable {
 
@@ -16,6 +17,7 @@ internal class HlsRelaySession(
     private val server = HlsRelayHttpServer(
         registry = registry,
         upstream = upstream,
+        diagnostics = diagnostics,
         advertisedBaseUrl = {
             val address = checkNotNull(localAddress()) {
                 "No reachable local network address"
