@@ -103,6 +103,7 @@ internal class HlsRelayHttpServer(
                 val playlistBytes = readBounded(response.body, MAX_PLAYLIST_BYTES)
                     ?: return textResponse(RelayStatus(502, "Bad Gateway"), "Playlist exceeds size limit")
                 val playlistText = playlistBytes.toString(Charsets.UTF_8)
+                diagnostics?.event(describePlaylist(playlistText, playlistBytes.size))
                 val rewritten = HlsRelayPlaylistRewriter.rewrite(
                     playlistText,
                     effectiveUri.toString()
@@ -192,6 +193,30 @@ internal class HlsRelayHttpServer(
     fun closeRelay() {
         stop()
         registry.clear()
+    }
+
+    /**
+     * Records playlist shape without exposing stream URLs, query strings, or credentials.
+     * This distinguishes a master playlist from a media playlist and highlights
+     * constructs that some embedded DLNA renderers cannot consume.
+     */
+    private fun describePlaylist(text: String, byteCount: Int): String {
+        val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        val tags = lines.filter { it.startsWith("#") }
+        val resources = lines.filter { !it.startsWith("#") }
+        val variants = tags.count { it.startsWith("#EXT-X-STREAM-INF:", true) }
+        val audioRenditions = tags.count { it.startsWith("#EXT-X-MEDIA:", true) }
+        val hasEndList = tags.any { it.startsWith("#EXT-X-ENDLIST", true) }
+        val hasByteRange = tags.any { it.startsWith("#EXT-X-BYTERANGE:", true) }
+        val hasMap = tags.any { it.startsWith("#EXT-X-MAP:", true) }
+        val hasKey = tags.any { it.startsWith("#EXT-X-KEY:", true) || it.startsWith("#EXT-X-SESSION-KEY:", true) }
+        val hasParts = tags.any { it.startsWith("#EXT-X-PART:", true) || it.startsWith("#EXT-X-PRELOAD-HINT:", true) }
+        val hasVariables = tags.any { it.startsWith("#EXT-X-DEFINE:", true) }
+        val kind = if (variants > 0) "master" else "media"
+        val tagNames = tags.mapNotNull { line ->
+            if (!line.startsWith("#EXT")) null else line.substringBefore(':').removePrefix("#")
+        }.distinct().take(12).joinToString(",")
+        return "PLAYLIST_SHAPE type=$kind bytes=$byteCount resourceRefs=${resources.size} variants=$variants audioRenditions=$audioRenditions endList=$hasEndList byteRange=$hasByteRange map=$hasMap encryptionKey=$hasKey lowLatencyParts=$hasParts variables=$hasVariables tags=$tagNames"
     }
 
     private fun classifyResource(uri: URI, mimeType: String?): String {
