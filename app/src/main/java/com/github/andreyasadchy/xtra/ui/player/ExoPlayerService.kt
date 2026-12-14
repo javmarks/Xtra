@@ -165,6 +165,7 @@ class ExoPlayerService : BasePlaybackService() {
 
     // Owned by the foreground playback service; closed when playback changes or stops.
     private var hlsRelaySession: HlsRelaySession? = null
+    private var hlsRelayDiagnostics = HlsRelayDiagnostics()
     private var hlsRelayController: DlnaAvTransportController? = null
     private var volumeBeforeCasting: Float? = null
     private var localPlayerWasPlayingBeforeCasting = false
@@ -2352,6 +2353,8 @@ class ExoPlayerService : BasePlaybackService() {
      */
     internal suspend fun castToRenderer(renderer: DlnaRendererRepository.Renderer): Boolean {
         withContext(Dispatchers.Main) { closeCastingSession() }
+        hlsRelayDiagnostics.begin("pending")
+        hlsRelayDiagnostics.event("RENDERER_SELECTED name=" + renderer.displayName.take(80))
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
         val route = HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
             networkLibrary = networkLibrary ?: C.OKHTTP,
@@ -2362,6 +2365,7 @@ class ExoPlayerService : BasePlaybackService() {
             streamProxyActive = useStreamProxy
         )
         HlsRelayNetworkRoutePolicy.requireRelayCompatible(route)
+        hlsRelayDiagnostics.event("NETWORK_ROUTE=" + route.toString().take(100))
         // Relay the exact HLS URI currently loaded by the active player. playlistUrl
         // can be a master playlist even when the player has switched to a signed
         // quality-specific media playlist (notably token-skipped VOD playback).
@@ -2375,7 +2379,9 @@ class ExoPlayerService : BasePlaybackService() {
             "Casting is currently available for HLS streams and VODs only"
         }
 
+        hlsRelayDiagnostics.event("SOURCE_READY type=" + type + " playerUriPresent=true")
         val relay = HlsRelaySession(
+            diagnostics = hlsRelayDiagnostics,
             upstream = OkHttpHlsRelayUpstreamFetcher(
                 callFactory = xtraModule.okHttpClient.value,
                 playbackRoute = route,
@@ -2384,11 +2390,15 @@ class ExoPlayerService : BasePlaybackService() {
         )
         try {
             val relayUrl = relay.start(URI(sourceUrl))
+            hlsRelayDiagnostics.event("RELAY_STARTED")
             val relayBase = checkNotNull(relay.relayBaseUrl()) {
                 "Unable to determine the phone's local network address"
             }
             val controller = DlnaAvTransportController(renderer.device, relayBase)
+            hlsRelayDiagnostics.event("SOAP_SET_URI_AND_PLAY_BEGIN")
             if (!controller.setUriAndPlay(relayUrl, title ?: channelName ?: "Xtra")) {
+                hlsRelayDiagnostics.event("SOAP_SET_URI_AND_PLAY_REJECTED")
+                hlsRelayDiagnostics.finish("renderer rejected SetURI or Play")
                 relay.close()
                 return false
             }
@@ -2400,6 +2410,7 @@ class ExoPlayerService : BasePlaybackService() {
             val playbackStarted = withTimeoutOrNull(CAST_START_TIMEOUT_MS) {
                 while (true) {
                     lastTransportState = controller.getTransportState()
+                    hlsRelayDiagnostics.transport(lastTransportState)
                     if (lastTransportState == "PLAYING") return@withTimeoutOrNull true
                     delay(CAST_STATUS_POLL_INTERVAL_MS)
                 }
@@ -2407,6 +2418,7 @@ class ExoPlayerService : BasePlaybackService() {
                 false
             } == true
             if (!playbackStarted) {
+                hlsRelayDiagnostics.finish("TV did not report PLAYING before timeout")
                 runCatching { controller.stop() }
                 relay.close()
                 val diagnostic = controller.lastStatusDiagnostic
@@ -2417,6 +2429,7 @@ class ExoPlayerService : BasePlaybackService() {
                 throw IOException("TV did not start: $shortDiagnostic")
             }
 
+            hlsRelayDiagnostics.event("TV_REPORTED_PLAYING; local player will be muted")
             withContext(Dispatchers.Main) {
                 synchronized(this@ExoPlayerService) {
                     val localPlayer = secondaryPlayer ?: player
@@ -2432,6 +2445,8 @@ class ExoPlayerService : BasePlaybackService() {
             }
             return true
         } catch (error: Exception) {
+            hlsRelayDiagnostics.event("CAST_EXCEPTION type=" + error.javaClass.name + " message=" + (error.message ?: "no details").take(160))
+            hlsRelayDiagnostics.finish("exception")
             // If setup failed after publishing the session, unwind the service state
             // and restore local playback/volume instead of leaving a dead cast active.
             withContext(Dispatchers.Main) {
@@ -2443,6 +2458,8 @@ class ExoPlayerService : BasePlaybackService() {
             throw error
         }
     }
+
+    internal fun getCastingDiagnostics(): String = hlsRelayDiagnostics.report()
 
     /** Reads receiver-owned playback state without touching the phone player's timeline. */
     internal suspend fun getCastingPlaybackStatus(): DlnaCastingPlaybackStatus? {
@@ -2557,6 +2574,7 @@ class ExoPlayerService : BasePlaybackService() {
         // receiver playback screen. Do the blocking SOAP request off the main thread.
         val controller = hlsRelayController
         hlsRelayController = null
+        if (hlsRelaySession != null) hlsRelayDiagnostics.finish("casting session closed; stopRenderer=" + stopRenderer)
         if (stopRenderer && controller != null) {
             lifecycleScope.launch(Dispatchers.IO) {
                 runCatching { controller.stop() }
