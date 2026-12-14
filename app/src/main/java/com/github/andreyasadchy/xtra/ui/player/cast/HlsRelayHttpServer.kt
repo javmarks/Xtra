@@ -110,13 +110,20 @@ internal class HlsRelayHttpServer(
                 if (sessionDataTags > 0) {
                     diagnostics?.event("PLAYLIST_COMPAT removedSessionData=$sessionDataTags")
                 }
-                val rewritten = HlsRelayPlaylistRewriter.rewrite(
+                val rewrittenResources = HlsRelayPlaylistRewriter.rewrite(
                     playlistText,
                     effectiveUri.toString()
                 ) { remoteUri ->
                     val resourceId = registry.register(remoteUri)
                     "${advertisedBaseUrl().trimEnd('/')}/$sessionToken/$resourceId"
                 }
+                val compatibleMaster = HlsRelayPlaylistRewriter.simplifyMasterPlaylistForDlna(rewrittenResources)
+                if (compatibleMaster.variantCount > 1) {
+                    diagnostics?.event(
+                        "PLAYLIST_COMPAT masterVariants=${compatibleMaster.variantCount} retained=1 selectedBandwidth=${compatibleMaster.selectedBandwidth ?: "unknown"}"
+                    )
+                }
+                val rewritten = compatibleMaster.playlist
                 val rewrittenBytes = rewritten.toByteArray(Charsets.UTF_8)
                 diagnostics?.event("PLAYLIST_REWRITTEN bytes=" + rewrittenBytes.size)
                 body = ByteArrayInputStream(rewrittenBytes)
