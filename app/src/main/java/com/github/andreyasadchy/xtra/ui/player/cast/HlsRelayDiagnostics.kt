@@ -12,7 +12,8 @@ internal class HlsRelayDiagnostics {
     private var otherRequests = 0
     private var relaySuccesses = 0
     private var relayFailures = 0
-    private var bytesServed = 0L
+    private var bytesDelivered = 0L
+    private var mediaBytesDelivered = 0L
     private var lastTransportState = "not queried"
     private var lastPosition = "not queried"
     private var startedAt = System.currentTimeMillis()
@@ -26,7 +27,8 @@ internal class HlsRelayDiagnostics {
         otherRequests = 0
         relaySuccesses = 0
         relayFailures = 0
-        bytesServed = 0L
+        bytesDelivered = 0L
+        mediaBytesDelivered = 0L
         lastTransportState = "not queried"
         lastPosition = "not queried"
         startedAt = System.currentTimeMillis()
@@ -45,9 +47,18 @@ internal class HlsRelayDiagnostics {
             else -> otherRequests++
         }
         if (success) relaySuccesses++ else relayFailures++
-        if (bytes > 0) bytesServed += bytes
-        add("RELAY kind=" + kind + " http=" + status + " bytes=" + bytes + " success=" + success)
+        add("RELAY kind=" + kind + " http=" + status + " declaredLength=" + bytes + " success=" + success)
     }
+
+    @Synchronized
+    fun relayBytes(kind: String, count: Int) {
+        if (count <= 0) return
+        bytesDelivered += count
+        if (kind == "segment") mediaBytesDelivered += count
+    }
+
+    @Synchronized
+    fun hasMediaPayload(): Boolean = mediaBytesDelivered > 0
 
     @Synchronized
     fun relayRequestFailed(kind: String, reason: String) {
@@ -83,7 +94,7 @@ internal class HlsRelayDiagnostics {
             appendLine("TV transport state: " + lastTransportState)
             appendLine("TV position/duration: " + lastPosition)
             appendLine("Relay requests: playlists=" + playlistRequests + ", segments=" + segmentRequests + ", other=" + otherRequests)
-            appendLine("Relay responses: success=" + relaySuccesses + ", failures=" + relayFailures + ", bytesServed=" + bytesServed)
+            appendLine("Relay responses: success=" + relaySuccesses + ", failures=" + relayFailures + ", bytesDelivered=" + bytesDelivered + ", mediaBytesDelivered=" + mediaBytesDelivered)
             appendLine("Event trail (oldest first):")
             if (events.isEmpty()) appendLine("No events recorded") else events.forEach { appendLine(it) }
         }.trim()
