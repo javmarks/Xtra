@@ -412,6 +412,28 @@ class ExoPlayerFragment : PlayerFragment() {
         }
     }
 
+    override fun showCastingDiagnostics() {
+        val diagnostic = playbackService?.getCastingDiagnostics()
+            ?: "Xtra DLNA casting diagnostics\nPlayback service is not connected."
+        requireContext().getAlertDialogBuilder().apply {
+            setTitle("Casting diagnostics")
+            setView(NestedScrollView(context).apply {
+                addView(TextView(context).apply {
+                    text = diagnostic
+                    textSize = 13F
+                    setTextIsSelectable(true)
+                    setPadding(24, 16, 24, 16)
+                })
+            })
+            setNegativeButton(R.string.copy_clip) { _, _ ->
+                val clipboard = ContextCompat.getSystemService(requireContext(), ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Xtra DLNA casting diagnostics", diagnostic))
+                Toast.makeText(requireContext(), "Casting diagnostics copied", Toast.LENGTH_SHORT).show()
+            }
+            setPositiveButton(android.R.string.ok, null)
+        }.show()
+    }
+
     private fun showCastingErrorDialog(error: Exception) {
         val diagnostic = buildString {
             appendLine("Xtra casting error")
