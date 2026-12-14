@@ -85,6 +85,7 @@ import com.github.andreyasadchy.xtra.ui.player.cast.DlnaAvTransportController
 import com.github.andreyasadchy.xtra.ui.player.cast.DlnaCastingPlaybackStatus
 import com.github.andreyasadchy.xtra.ui.player.cast.DlnaRendererRepository
 import com.github.andreyasadchy.xtra.ui.player.cast.HlsRelayNetworkRoutePolicy
+import com.github.andreyasadchy.xtra.ui.player.cast.HlsRelayDiagnostics
 import com.github.andreyasadchy.xtra.ui.player.cast.HlsRelaySession
 import com.github.andreyasadchy.xtra.ui.player.cast.OkHttpHlsRelayUpstreamFetcher
 import com.github.andreyasadchy.xtra.util.prefs
