@@ -66,7 +66,8 @@ internal object DlnaAvTransportStatusParser {
         return try {
             val factory = DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = true
-                isXIncludeAware = false
+                // XInclude is disabled by default. Do not call setXIncludeAware(false):
+                // some Android XML providers throw UnsupportedOperationException for it.
                 isExpandEntityReferences = false
                 setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
                 setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
