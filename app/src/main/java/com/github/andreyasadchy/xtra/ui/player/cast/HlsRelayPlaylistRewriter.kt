@@ -12,6 +12,7 @@ import java.net.URISyntaxException
 internal object HlsRelayPlaylistRewriter {
     private val uriAttribute = Regex("""(?i)(\bURI\s*=\s*")([^"]*)(")""")
     private val nonLineBreak = Regex("""[^\r\n]+""")
+    private val hlsVariableReference = Regex("""\{\$[A-Za-z0-9_-]+\}""")
 
     /**
      * @param playlist HLS playlist text as received from the upstream server.
@@ -33,7 +34,7 @@ internal object HlsRelayPlaylistRewriter {
         // directly to the renderer.
         require(!playlist.lineSequence().any { line ->
             line.trimStart().startsWith("#EXT-X-DEFINE:", ignoreCase = true) ||
-                Regex("""\{\$[A-Za-z0-9_-]+}""").containsMatchIn(line)
+                hlsVariableReference.containsMatchIn(line)
         }) { "HLS playlist variables are not supported by the relay" }
 
         val baseUri = URI(playlistUrl)
