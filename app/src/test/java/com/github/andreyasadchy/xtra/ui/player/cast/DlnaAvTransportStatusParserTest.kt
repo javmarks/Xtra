@@ -49,6 +49,8 @@ class DlnaAvTransportStatusParserTest {
         val xml = """<root><secret>do-not-log</root>"""
         val shape = DlnaAvTransportStatusParser.responseShape(xml.toByteArray())
         assertTrue(shape.startsWith("unparseable XML"))
+        assertTrue(shape.contains("SAX parse error line="))
+        assertTrue(shape.contains(",column="))
         assertFalse(shape.contains("do-not-log"))
     }
 
