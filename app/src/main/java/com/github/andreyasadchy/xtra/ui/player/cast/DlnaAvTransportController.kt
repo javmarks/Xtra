@@ -24,7 +24,13 @@ internal class DlnaAvTransportController(
         if (send(endpoint, "SetAVTransportURI", DlnaSoapMessageBuilder.setUri(mediaUri.toString(), title)) == null) {
             return false
         }
-        return send(endpoint, "Play", DlnaSoapMessageBuilder.play()) != null
+        val started = send(endpoint, "Play", DlnaSoapMessageBuilder.play()) != null
+        if (!started) {
+            // SetAVTransportURI may already have switched the receiver into its
+            // playback screen. Undo that partial handoff when Play is rejected.
+            runCatching { sendAction("Stop", "<InstanceID>0</InstanceID>") }
+        }
+        return started
     }
 
     /** Bounded reason the most recent AVTransport status request could not be read. */
