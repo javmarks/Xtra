@@ -90,7 +90,7 @@ internal object HlsRelayPlaylistRewriter {
                     (lines[uriIndex].isBlank() || lines[uriIndex].startsWith("#"))
                 ) uriIndex++
                 if (uriIndex < lines.size) {
-                    val bandwidth = Regex("""(?:^|,)BANDWIDTH=(\\d+)""", RegexOption.IGNORE_CASE)
+                    val bandwidth = Regex("""(?:^|,)BANDWIDTH=(\d+)""", RegexOption.IGNORE_CASE)
                         .find(tag.substringAfter(':'))
                         ?.groupValues?.get(1)?.toLongOrNull()
                     variants += Variant(tag, lines[uriIndex], bandwidth)
@@ -111,7 +111,7 @@ internal object HlsRelayPlaylistRewriter {
             if (version != null) add(version)
             add(selected.tag)
             add(selected.uri)
-        }.joinToString("\\n", postfix = "\\n")
+        }.joinToString("\n", postfix = "\n")
         return DlnaMasterPlaylistResult(output, variants.size, selected.bandwidth)
     }
 
