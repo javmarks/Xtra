@@ -47,6 +47,22 @@ internal object DlnaAvTransportStatusParser {
             .ifBlank { "unknown" }
     }
 
+    /** Returns safe Sink content-format tokens from ConnectionManager:GetProtocolInfo. */
+    fun sinkContentFormats(xml: ByteArray): List<String> {
+        val document = parse(xml).document ?: return emptyList()
+        val sink = document.getElementsByTagNameNS("*", "Sink").item(0)?.textContent ?: return emptyList()
+        val formats = linkedSetOf<String>()
+        sink.split(',').take(256).forEach { entry ->
+            val fields = entry.trim().split(':', limit = 4)
+            if (fields.size != 4) return@forEach
+            val format = fields[2].trim().lowercase()
+            if (format.isNotEmpty() && format.length <= 96 &&
+                format.all { it.isLetterOrDigit() || it in "/.+-_*" }
+            ) formats += format
+        }
+        return formats.take(64)
+    }
+
     fun position(xml: ByteArray): DlnaPlaybackPosition? {
         val document = parse(xml).document ?: return null
         val position = document.getElementsByTagNameNS("*", "RelTime").item(0)?.textContent
