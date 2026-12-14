@@ -66,6 +66,55 @@ internal object HlsRelayPlaylistRewriter {
         }
     }
 
+    data class DlnaMasterPlaylistResult(
+        val playlist: String,
+        val variantCount: Int,
+        val selectedBandwidth: Long?
+    )
+
+    /**
+     * Reduce a master playlist to one conservative variant for DLNA renderers
+     * that repeatedly fetch the master but never follow its variant references.
+     * The child media playlist and all media resources still go through the relay.
+     */
+    fun simplifyMasterPlaylistForDlna(playlist: String): DlnaMasterPlaylistResult {
+        val lines = playlist.lineSequence().map { it.trim() }.toList()
+        data class Variant(val tag: String, val uri: String, val bandwidth: Long?)
+        val variants = mutableListOf<Variant>()
+        var index = 0
+        while (index < lines.size) {
+            val tag = lines[index]
+            if (tag.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true)) {
+                var uriIndex = index + 1
+                while (uriIndex < lines.size &&
+                    (lines[uriIndex].isBlank() || lines[uriIndex].startsWith("#"))
+                ) uriIndex++
+                if (uriIndex < lines.size) {
+                    val bandwidth = Regex("""(?:^|,)BANDWIDTH=(\\d+)""", RegexOption.IGNORE_CASE)
+                        .find(tag.substringAfter(':'))
+                        ?.groupValues?.get(1)?.toLongOrNull()
+                    variants += Variant(tag, lines[uriIndex], bandwidth)
+                }
+            }
+            index++
+        }
+        if (variants.size <= 1) {
+            return DlnaMasterPlaylistResult(playlist, variants.size, variants.firstOrNull()?.bandwidth)
+        }
+
+        // Prefer the least demanding rendition until the renderer demonstrates
+        // that it can follow a multi-variant master playlist.
+        val selected = variants.minByOrNull { it.bandwidth ?: Long.MAX_VALUE }!!
+        val version = lines.firstOrNull { it.startsWith("#EXT-X-VERSION:", ignoreCase = true) }
+        val output = buildList {
+            add("#EXTM3U")
+            if (version != null) add(version)
+            add(selected.tag)
+            add(selected.uri)
+        }.joinToString("\\n", postfix = "\\n")
+        return DlnaMasterPlaylistResult(output, variants.size, selected.bandwidth)
+    }
+
     private fun rewriteReference(
         baseUri: URI,
         reference: String,
