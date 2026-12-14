@@ -15,6 +15,15 @@ class DlnaAvTransportStatusParserTest {
     }
 
     @Test
+    fun readsSafeSinkMimeTypesFromConnectionManagerProtocolInfo() {
+        val xml = """<root><Source></Source><Sink>http-get:*:video/mp4:* , http-get:*:video/mp2t:* , http-get:*:application/vnd.apple.mpegurl:*</Sink></root>"""
+        assertEquals(
+            listOf("video/mp4", "video/mp2t", "application/vnd.apple.mpegurl"),
+            DlnaAvTransportStatusParser.sinkContentFormats(xml.toByteArray())
+        )
+    }
+
+    @Test
     fun readsPositionAndDurationIncludingFractionalSeconds() {
         val xml = """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><TrackDuration>01:02:03</TrackDuration><RelTime>00:00:12.345</RelTime></u:GetPositionInfoResponse></s:Body></s:Envelope>"""
         assertEquals(DlnaPlaybackPosition(12_345L, 3_723_000L), DlnaAvTransportStatusParser.position(xml.toByteArray()))
