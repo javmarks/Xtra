@@ -22,7 +22,8 @@ internal object DlnaDeviceDescriptionFetcher {
         val friendlyName: String,
         val udn: String,
         val descriptionUrl: URI,
-        val avTransportControlUrl: URI?
+        val avTransportControlUrl: URI?,
+        val connectionManagerControlUrl: URI? = null
     )
 
     fun fetch(
@@ -68,6 +69,7 @@ internal object DlnaDeviceDescriptionFetcher {
         var friendlyName: String? = null
         var udn: String? = null
         var avTransportPath: String? = null
+        var connectionManagerPath: String? = null
         var inService = false
         var serviceDepth = -1
         var serviceType: String? = null
@@ -159,8 +161,11 @@ internal object DlnaDeviceDescriptionFetcher {
                     val serviceVersion = serviceType
                         ?.takeIf { it.startsWith(AV_TRANSPORT_SERVICE_PREFIX, ignoreCase = true) }
                         ?.substringAfterLast(":")?.toIntOrNull()
-                    if (avTransportPath == null && serviceVersion != null && serviceVersion >= 1) {
-                        avTransportPath = controlPath
+                    if (serviceVersion != null && serviceVersion >= 1) {
+                        when {
+                            serviceType?.startsWith(AV_TRANSPORT_SERVICE_PREFIX, ignoreCase = true) == true && avTransportPath == null -> avTransportPath = controlPath
+                            serviceType?.startsWith(CONNECTION_MANAGER_SERVICE_PREFIX, ignoreCase = true) == true && connectionManagerPath == null -> connectionManagerPath = controlPath
+                        }
                     }
                     inService = false
                     serviceDepth = -1
@@ -172,11 +177,14 @@ internal object DlnaDeviceDescriptionFetcher {
 
         val controlUri = avTransportPath?.takeIf { it.isNotBlank() }
             ?.let { resolveSameHost(baseUrl, it) }
+        val connectionManagerUri = connectionManagerPath?.takeIf { it.isNotBlank() }
+            ?.let { resolveSameHost(baseUrl, it) }
         return Device(
             friendlyName?.takeIf { it.isNotBlank() } ?: "DLNA renderer",
             udn.orEmpty(),
             baseUrl,
-            controlUri
+            controlUri,
+            connectionManagerUri
         )
     }
 
@@ -210,6 +218,8 @@ internal object DlnaDeviceDescriptionFetcher {
 
     private const val AV_TRANSPORT_SERVICE_PREFIX =
         "urn:schemas-upnp-org:service:AVTransport:"
+    private const val CONNECTION_MANAGER_SERVICE_PREFIX =
+        "urn:schemas-upnp-org:service:ConnectionManager:"
     private const val CONNECT_TIMEOUT_MS = 2_000
     private const val READ_TIMEOUT_MS = 2_000
     private const val MAX_DESCRIPTION_BYTES = 512 * 1024
