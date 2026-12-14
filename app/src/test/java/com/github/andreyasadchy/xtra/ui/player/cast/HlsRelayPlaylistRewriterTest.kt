@@ -166,6 +166,30 @@ class HlsRelayPlaylistRewriterTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnexpandedVariableReferenceEvenWithoutDefineTag() {
+        val playlist = "#EXTM3U\\nsegment-{" + ' {
+        HlsRelayPlaylistRewriter.rewrite(
+            "#EXTM3U\nsegments/bad uri.ts\n",
+            "https://cdn.example/live/index.m3u8"
+        ) { "/relay/resource" }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsMalformedUriAttributeInsteadOfLeavingItForRenderer() {
+        HlsRelayPlaylistRewriter.rewrite(
+            "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"bad key.bin\"\n",
+            "https://cdn.example/live/index.m3u8"
+        ) { "/relay/key" }
+    }
+}
+ + "segment}.ts\\n"
+        HlsRelayPlaylistRewriter.rewrite(
+            playlist,
+            "https://cdn.example/live/index.m3u8"
+        ) { "/relay/resource" }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsMalformedResourceUriInsteadOfLeavingItForRenderer() {
         HlsRelayPlaylistRewriter.rewrite(
             "#EXTM3U\nsegments/bad uri.ts\n",
