@@ -42,8 +42,8 @@ internal class DlnaAvTransportController(
             val result = post(
                 endpoint,
                 mapOf(
-                                        "Content-Type" to "text/xml; charset=\\\"utf-8\\\"",
-                    "SOAPAction" to "\\\"urn:schemas-upnp-org:service:ConnectionManager:1#GetProtocolInfo\\\""
+                    "Content-Type" to "text/xml; charset=\"utf-8\"",
+                    "SOAPAction" to "\"urn:schemas-upnp-org:service:ConnectionManager:1#GetProtocolInfo\""
                 ),
                 DlnaSoapMessageBuilder.connectionManagerGetProtocolInfo().toByteArray(Charsets.UTF_8)
             )
