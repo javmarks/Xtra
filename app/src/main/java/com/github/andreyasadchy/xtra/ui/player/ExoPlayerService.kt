@@ -2356,15 +2356,20 @@ class ExoPlayerService : BasePlaybackService() {
         hlsRelayDiagnostics.begin("pending")
         hlsRelayDiagnostics.event("RENDERER_SELECTED name=" + renderer.displayName.take(80))
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
-        val route = HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
-            networkLibrary = networkLibrary ?: C.OKHTTP,
-            okhttpLibrary = C.OKHTTP,
-            cronetLibrary = C.CRONET,
-            httpEngineLibrary = C.HTTP_ENGINE,
-            customProxyActive = useCustomProxy,
-            streamProxyActive = useStreamProxy
-        )
-        HlsRelayNetworkRoutePolicy.requireRelayCompatible(route)
+        val route = try {
+            HlsRelayNetworkRoutePolicy.classifyPlaybackRoute(
+                networkLibrary = networkLibrary ?: C.OKHTTP,
+                okhttpLibrary = C.OKHTTP,
+                cronetLibrary = C.CRONET,
+                httpEngineLibrary = C.HTTP_ENGINE,
+                customProxyActive = useCustomProxy,
+                streamProxyActive = useStreamProxy
+            ).also(HlsRelayNetworkRoutePolicy::requireRelayCompatible)
+        } catch (error: Exception) {
+            hlsRelayDiagnostics.event("ROUTE_REJECTED type=" + error.javaClass.simpleName + " message=" + (error.message ?: "no details").take(140))
+            hlsRelayDiagnostics.finish("unsupported playback route")
+            throw error
+        }
         hlsRelayDiagnostics.event("NETWORK_ROUTE=" + route.toString().take(100))
         // Relay the exact HLS URI currently loaded by the active player. playlistUrl
         // can be a master playlist even when the player has switched to a signed
@@ -2374,9 +2379,15 @@ class ExoPlayerService : BasePlaybackService() {
                 "Casting is unavailable while an alternate video or ad source is active"
             }
             (secondaryPlayer ?: player)?.currentMediaItem?.localConfiguration?.uri?.toString()
-        }?.takeIf { it.isNotBlank() } ?: return false
-        require(type == STREAM || type == VIDEO) {
-            "Casting is currently available for HLS streams and VODs only"
+        }?.takeIf { it.isNotBlank() } ?: run {
+            hlsRelayDiagnostics.event("SOURCE_MISSING active player has no media URI")
+            hlsRelayDiagnostics.finish("no active HLS source URI")
+            return false
+        }
+        if (type != STREAM && type != VIDEO) {
+            hlsRelayDiagnostics.event("UNSUPPORTED_MEDIA_TYPE=" + type)
+            hlsRelayDiagnostics.finish("unsupported media type")
+            throw IllegalArgumentException("Casting is currently available for HLS streams and VODs only")
         }
 
         hlsRelayDiagnostics.event("SOURCE_READY type=" + type + " playerUriPresent=true")
@@ -2422,6 +2433,7 @@ class ExoPlayerService : BasePlaybackService() {
                 runCatching { controller.stop() }
                 relay.close()
                 val diagnostic = controller.lastStatusDiagnostic
+                hlsRelayDiagnostics.event("TV_STATUS_DIAGNOSTIC " + diagnostic.take(180))
                 Log.w("XtraCasting", "TV playback start failed: lastState=${lastTransportState ?: "unavailable"}; $diagnostic")
                 // Preserve the bounded response-shape details in the user-copyable error.
                 // The controller never includes XML values, URLs or signed tokens here.
