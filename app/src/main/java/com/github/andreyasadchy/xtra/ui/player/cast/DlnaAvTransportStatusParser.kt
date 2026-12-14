@@ -3,6 +3,8 @@ package com.github.andreyasadchy.xtra.ui.player.cast
 import java.io.ByteArrayInputStream
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
+import org.xml.sax.SAXParseException
+import org.xml.sax.helpers.DefaultHandler
 
 internal data class DlnaPlaybackPosition(
     val positionMs: Long?,
@@ -13,7 +15,7 @@ internal data class DlnaPlaybackPosition(
 internal object DlnaAvTransportStatusParser {
 
     fun transportState(xml: ByteArray): String? {
-        val document = parse(xml) ?: return null
+        val document = parse(xml).document ?: return null
         val value = document.getElementsByTagNameNS("*", "CurrentTransportState")
             .item(0)?.textContent?.trim()?.uppercase()
         return value?.takeIf { it.matches(Regex("[A-Z_]{1,32}")) }
@@ -24,7 +26,9 @@ internal object DlnaAvTransportStatusParser {
      * URLs and signed tokens are deliberately never included.
      */
     fun responseShape(xml: ByteArray): String {
-        val document = parse(xml) ?: return "unparseable XML (" + xml.size + " bytes)"
+        val attempt = parse(xml)
+        val document = attempt.document ?: return attempt.failure
+            ?: "unparseable XML (" + xml.size + " bytes)"
         val root = document.documentElement?.let(::elementName) ?: return "empty XML document"
         val names = linkedSetOf<String>()
         val nodes = document.getElementsByTagName("*")
@@ -42,7 +46,7 @@ internal object DlnaAvTransportStatusParser {
     }
 
     fun position(xml: ByteArray): DlnaPlaybackPosition? {
-        val document = parse(xml) ?: return null
+        val document = parse(xml).document ?: return null
         val position = document.getElementsByTagNameNS("*", "RelTime").item(0)?.textContent
             ?.trim()?.let(::parseTime)
         val duration = document.getElementsByTagNameNS("*", "TrackDuration").item(0)?.textContent
@@ -51,8 +55,14 @@ internal object DlnaAvTransportStatusParser {
         return DlnaPlaybackPosition(position, duration)
     }
 
-    private fun parse(xml: ByteArray): org.w3c.dom.Document? {
-        if (xml.isEmpty() || xml.size > MAX_RESPONSE_BYTES) return null
+    private data class ParseAttempt(
+        val document: org.w3c.dom.Document?,
+        val failure: String?
+    )
+
+    private fun parse(xml: ByteArray): ParseAttempt {
+        if (xml.isEmpty()) return ParseAttempt(null, "empty XML response")
+        if (xml.size > MAX_RESPONSE_BYTES) return ParseAttempt(null, "XML response exceeds parser limit")
         return try {
             val factory = DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = true
@@ -66,9 +76,22 @@ internal object DlnaAvTransportStatusParser {
                 runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
                 runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
             }
-            factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
-        } catch (_: Exception) {
-            null
+            val builder = factory.newDocumentBuilder().apply {
+                // Suppress the parser's default stderr output.
+                setErrorHandler(object : DefaultHandler() {
+                    override fun fatalError(exception: SAXParseException) {
+                        throw exception
+                    }
+                })
+            }
+            ParseAttempt(builder.parse(ByteArrayInputStream(xml)), null)
+        } catch (error: SAXParseException) {
+            ParseAttempt(null, "unparseable XML (" + xml.size + " bytes; SAX parse error line=" +
+                error.lineNumber.coerceAtLeast(0) + ",column=" + error.columnNumber.coerceAtLeast(0) + ")")
+        } catch (error: Exception) {
+            val category = error.javaClass.simpleName.filter { it.isLetterOrDigit() }
+                .take(40).ifBlank { "ParserException" }
+            ParseAttempt(null, "unparseable XML (" + xml.size + " bytes; " + category + ")")
         }
     }
 
