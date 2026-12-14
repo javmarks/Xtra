@@ -200,6 +200,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     open fun supportsCasting(): Boolean = false
     open fun castToDevice() {}
     open fun stopCasting() {}
+    open fun showCastingDiagnostics() {}
 
     protected fun updateCastingButton() {
         _binding?.playerControls?.cast?.contentDescription = getString(
@@ -774,6 +775,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     cast.setOnClickListener {
                         showController(force = true)
                         if (isCasting()) stopCasting() else castToDevice()
+                    }
+                    cast.setOnLongClickListener {
+                        showCastingDiagnostics()
+                        true
                     }
                 }
                 val channelLogin = playbackService?.channelLogin
