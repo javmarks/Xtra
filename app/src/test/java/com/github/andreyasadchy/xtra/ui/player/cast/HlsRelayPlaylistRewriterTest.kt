@@ -71,6 +71,28 @@ class HlsRelayPlaylistRewriterTest {
         assertTrue(rewritten.contains("/local/2"))
     }
     @Test
+    fun stripsOptionalSessionDataFromMasterPlaylistButKeepsVariants() {
+        val requested = mutableListOf<String>()
+        val playlist = "#EXTM3U\\n" +
+            "#EXT-X-SESSION-DATA:DATA-ID=\\"com.example.info\\",VALUE=\\"metadata\\"\\n" +
+            "#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720\\n" +
+            "variant-720.m3u8\\n"
+
+        val rewritten = HlsRelayPlaylistRewriter.rewrite(
+            playlist,
+            "https://cdn.example/live/master.m3u8"
+        ) { uri ->
+            requested += uri.toString()
+            "/relay/variant"
+        }
+
+        assertTrue(!rewritten.contains("EXT-X-SESSION-DATA"))
+        assertTrue(rewritten.contains("#EXT-X-STREAM-INF:BANDWIDTH=2500000"))
+        assertTrue(rewritten.contains("/relay/variant"))
+        assertEquals(listOf("https://cdn.example/live/variant-720.m3u8"), requested)
+    }
+
+    @Test
     fun preservesCrLfTrailingNewlineAndResourceLineWhitespace() {
         val playlist = "#EXTM3U\r\n  segment.ts?sig=1  \r\n"
         val rewritten = HlsRelayPlaylistRewriter.rewrite(
