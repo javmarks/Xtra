@@ -2488,7 +2488,7 @@ class ExoPlayerService : BasePlaybackService() {
     internal suspend fun stopCasting(): Boolean {
         val controller = synchronized(this) { hlsRelayController }
         val stopped = withContext(Dispatchers.IO) { controller?.stop() ?: false }
-        withContext(Dispatchers.Main) { closeCastingSession() }
+        withContext(Dispatchers.Main) { closeCastingSession(stopRenderer = false) }
         return stopped
     }
 
@@ -2549,8 +2549,19 @@ class ExoPlayerService : BasePlaybackService() {
     fun isCasting(): Boolean = hlsRelaySession != null
 
     @Synchronized
-    private fun closeCastingSession(resumeLocalPlayback: Boolean = true) {
+    private fun closeCastingSession(
+        resumeLocalPlayback: Boolean = true,
+        stopRenderer: Boolean = true
+    ) {
+        // Restarting or replacing local playback must also tell the TV to leave its
+        // receiver playback screen. Do the blocking SOAP request off the main thread.
+        val controller = hlsRelayController
         hlsRelayController = null
+        if (stopRenderer && controller != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { controller.stop() }
+            }
+        }
         hlsRelaySession?.close()
         hlsRelaySession = null
         releaseCastWifiLock()
