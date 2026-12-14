@@ -19,6 +19,7 @@ internal class HlsRelayHttpServer(
     private val registry: HlsRelayResourceRegistry,
     private val upstream: UpstreamFetcher,
     private val advertisedBaseUrl: () -> String,
+    private val diagnostics: HlsRelayDiagnostics? = null,
     private val sessionToken: String = createSessionToken()
 ) : NanoHTTPD("0.0.0.0", 0) {
 
@@ -65,14 +66,22 @@ internal class HlsRelayHttpServer(
         val upstreamUri = registry.resolve(parts[1])
             ?: return textResponse(Response.Status.NOT_FOUND, "Resource expired")
 
+        val kind = when {
+            upstreamUri.path.orEmpty().lowercase().endsWith(".m3u8") -> "playlist"
+            upstreamUri.path.orEmpty().lowercase().matches(Regex(".*\\.(ts|m4s|mp4|aac|m4a|mp3|cmfv|cmfa)$")) -> "segment"
+            else -> "other"
+        }
+        diagnostics?.event("TV_GET kind=$kind")
         val headers = HlsRelayRequestHeaders.upstreamHeaders(session.headers)
         val response = try {
             upstream.fetch(upstreamUri, headers)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            diagnostics?.relayRequestFailed(kind, error.javaClass.simpleName + ": " + (error.message ?: "no details"))
             // Policy rejections and unexpected adapter failures must become a bounded
             // relay error, not escape the NanoHTTPD request thread.
             return textResponse(RelayStatus(502, "Bad Gateway"), "Upstream request failed")
         }
+        diagnostics?.relayRequest(kind, response.statusCode, response.contentLength, response.statusCode in 200..299)
 
         val mimeType = response.contentType?.substringBefore(';')?.trim()
             ?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
@@ -100,6 +109,7 @@ internal class HlsRelayHttpServer(
                     "${advertisedBaseUrl().trimEnd('/')}/$sessionToken/$resourceId"
                 }
                 val rewrittenBytes = rewritten.toByteArray(Charsets.UTF_8)
+                diagnostics?.event("PLAYLIST_REWRITTEN bytes=" + rewrittenBytes.size)
                 body = ByteArrayInputStream(rewrittenBytes)
                 length = rewrittenBytes.size.toLong()
                 responseMimeType = "application/vnd.apple.mpegurl"
