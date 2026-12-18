@@ -167,7 +167,7 @@ class HlsRelayPlaylistRewriterTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsUnexpandedVariableReferenceEvenWithoutDefineTag() {
         HlsRelayPlaylistRewriter.rewrite(
-            "#EXTM3U\\nsegment-{\\$segment}.ts\\n",
+            "#EXTM3U\nsegment-{\$segment}.ts\n",
             "https://cdn.example/live/index.m3u8"
         ) { "/relay/resource" }
     }
