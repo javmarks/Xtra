@@ -68,6 +68,7 @@ class GameStreamsViewModel(
                     Language.entries.find { it.rawValue == language }
                 },
                 gqlQuerySort = when (sort) {
+                    StreamsSortDialog.SORT_RECOMMENDED -> StreamSort.RELEVANCE
                     StreamsSortDialog.SORT_VIEWERS -> StreamSort.VIEWER_COUNT
                     StreamsSortDialog.SORT_VIEWERS_ASC -> StreamSort.VIEWER_COUNT_ASC
                     StreamsSortDialog.RECENT -> StreamSort.RECENT
@@ -75,6 +76,7 @@ class GameStreamsViewModel(
                 },
                 gqlLanguages = languages.ifEmpty { null }?.toList(),
                 gqlSort = when (sort) {
+                    StreamsSortDialog.SORT_RECOMMENDED -> "RELEVANCE"
                     StreamsSortDialog.SORT_VIEWERS -> "VIEWER_COUNT"
                     StreamsSortDialog.SORT_VIEWERS_ASC -> "VIEWER_COUNT_ASC"
                     StreamsSortDialog.RECENT -> "RECENT"
