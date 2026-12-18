@@ -21,6 +21,10 @@ import com.github.andreyasadchy.xtra.databinding.CommonRecyclerViewLayoutBinding
 import com.github.andreyasadchy.xtra.model.ui.Stream
 import com.github.andreyasadchy.xtra.ui.common.PagedListFragment
 import com.github.andreyasadchy.xtra.ui.common.Scrollable
+import com.github.andreyasadchy.xtra.ui.common.Sortable
+import com.github.andreyasadchy.xtra.ui.common.StreamsSortDialog
+import com.github.andreyasadchy.xtra.ui.common.StreamsSortDialog.OnFilter
+import com.github.andreyasadchy.xtra.databinding.SortBarBinding
 import com.github.andreyasadchy.xtra.ui.common.StreamsAdapter
 import com.github.andreyasadchy.xtra.ui.common.StreamsCompactAdapter
 import com.github.andreyasadchy.xtra.ui.following.streams.FollowedStreamsViewModel.Companion.FollowedStreamsViewModelFactory
@@ -30,7 +34,7 @@ import com.github.andreyasadchy.xtra.util.prefs
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-class FollowedStreamsFragment : PagedListFragment(), Scrollable {
+class FollowedStreamsFragment : PagedListFragment(), Scrollable, Sortable, OnFilter {
 
     private var _binding: CommonRecyclerViewLayoutBinding? = null
     private val binding get() = _binding!!
@@ -81,6 +85,31 @@ class FollowedStreamsFragment : PagedListFragment(), Scrollable {
         }
         initializeAdapter(binding, pagingAdapter, enableScrollTopButton = false)
     }
+
+
+    override fun setupSortBar(sortBar: SortBarBinding) {
+        sortBar.root.visibility = View.VISIBLE
+        sortBar.sortText.text = getString(R.string.sort_by, getString(
+            when (viewModel.sort.value) {
+                StreamsSortDialog.SORT_RECOMMENDED -> R.string.recommended_for_you
+                StreamsSortDialog.SORT_VIEWERS -> R.string.viewers_high
+                StreamsSortDialog.SORT_VIEWERS_ASC -> R.string.viewers_low
+                StreamsSortDialog.RECENT -> R.string.recent
+                else -> R.string.recommended_for_you
+            }
+        ))
+        sortBar.filtersText.visibility = View.GONE
+        sortBar.root.setOnClickListener {
+            StreamsSortDialog.newInstance(viewModel.sort.value, null, null, sortOnly = true)
+                .show(childFragmentManager, null)
+        }
+    }
+
+    override fun onChange(sort: String, sortText: CharSequence, tags: Array<String>, languages: Array<String>, changed: Boolean, saveFilters: Boolean, saveSort: Boolean, saveDefault: Boolean) {
+        viewModel.setSort(sort)
+    }
+
+    override fun deleteSavedSort() = Unit
 
     override fun scrollToTop() {
         binding.recyclerView.scrollToPosition(0)
