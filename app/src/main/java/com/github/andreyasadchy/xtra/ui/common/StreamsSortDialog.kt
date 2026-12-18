@@ -25,6 +25,7 @@ class StreamsSortDialog : BottomSheetDialogFragment(), SearchTagsDialog.OnTagSel
     }
 
     companion object {
+        const val SORT_RECOMMENDED = "RELEVANCE"
         const val SORT_VIEWERS = "VIEWER_COUNT"
         const val SORT_VIEWERS_ASC = "VIEWER_COUNT_ASC"
         const val RECENT = "RECENT"
@@ -79,6 +80,7 @@ class StreamsSortDialog : BottomSheetDialogFragment(), SearchTagsDialog.OnTagSel
                 }
             }
             val originalSortId = when (args.getString(SORT)) {
+                SORT_RECOMMENDED -> R.id.recommended
                 SORT_VIEWERS -> R.id.viewers_high
                 SORT_VIEWERS_ASC -> R.id.viewers_low
                 RECENT -> R.id.recent
@@ -140,6 +142,7 @@ class StreamsSortDialog : BottomSheetDialogFragment(), SearchTagsDialog.OnTagSel
             val sortBtn = requireView().findViewById<RadioButton>(checkedSortId)
             listener.onChange(
                 when (checkedSortId) {
+                    R.id.recommended -> SORT_RECOMMENDED
                     R.id.viewers_high -> SORT_VIEWERS
                     R.id.viewers_low -> SORT_VIEWERS_ASC
                     R.id.recent -> RECENT
