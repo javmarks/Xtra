@@ -59,7 +59,7 @@
         android:id="@+id/sortByText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/sort"
+        android:text="@string/sort_by_label"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/sortBarTextColor"
         android:layout_marginTop="1dp"
