@@ -107,6 +107,7 @@ class FollowedStreamsFragment : PagedListFragment(), Scrollable, Sortable, OnFil
 
     override fun onChange(sort: String, sortText: CharSequence, tags: Array<String>, languages: Array<String>, changed: Boolean, saveFilters: Boolean, saveSort: Boolean, saveDefault: Boolean) {
         viewModel.setSort(sort)
+        (parentFragment as? com.github.andreyasadchy.xtra.ui.following.FollowMediaFragment)?.updateSortBar(sortText)
     }
 
     override fun deleteSavedSort() = Unit
