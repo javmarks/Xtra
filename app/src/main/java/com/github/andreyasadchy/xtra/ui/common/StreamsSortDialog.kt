@@ -34,14 +34,16 @@ class StreamsSortDialog : BottomSheetDialogFragment(), SearchTagsDialog.OnTagSel
         private const val TAGS = "tags"
         private const val LANGUAGES = "languages"
         private const val SAVED = "saved"
+        private const val SORT_ONLY = "sort_only"
 
-        fun newInstance(sort: String?, tags: Array<String>?, languages: Array<String>?, saved: Boolean = false): StreamsSortDialog {
+        fun newInstance(sort: String?, tags: Array<String>?, languages: Array<String>?, saved: Boolean = false, sortOnly: Boolean = false): StreamsSortDialog {
             return StreamsSortDialog().apply {
                 arguments = Bundle().apply {
                     putString(SORT, sort)
                     putStringArray(TAGS, tags)
                     putStringArray(LANGUAGES, languages)
                     putBoolean(SAVED, saved)
+                    putBoolean(SORT_ONLY, sortOnly)
                 }
             }
         }
@@ -78,6 +80,15 @@ class StreamsSortDialog : BottomSheetDialogFragment(), SearchTagsDialog.OnTagSel
                 is TopStreamsFragment -> {
                     saveSortLayout.visibility = View.GONE
                 }
+            }
+            if (args.getBoolean(SORT_ONLY)) {
+                filtersTitle.visibility = View.GONE
+                (tagGroup.parent as View).visibility = View.GONE
+                selectTags.visibility = View.GONE
+                selectLanguages.visibility = View.GONE
+                saveDefault.visibility = View.GONE
+                saveSortLayout.visibility = View.GONE
+                saveFilters.visibility = View.GONE
             }
             val originalSortId = when (args.getString(SORT)) {
                 SORT_RECOMMENDED -> R.id.recommended
