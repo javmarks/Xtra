@@ -17,6 +17,7 @@ class FollowedStreamsDataSource(
     private val helixRepository: HelixRepository,
     private val enableIntegrity: Boolean,
     private val networkLibrary: String?,
+    private val sort: String,
 ) : PagingSource<Int, Stream>() {
     private var api: String? = null
     private var offset: String? = null
@@ -24,7 +25,10 @@ class FollowedStreamsDataSource(
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Stream> {
         return if (!offset.isNullOrBlank()) {
             try {
-                loadFromApi(params)
+                val result = loadFromApi(params)
+                if (result is LoadResult.Page) {
+                    LoadResult.Page(sortStreams(result.data), result.prevKey, result.nextKey)
+                } else result
             } catch (e: Exception) {
                 LoadResult.Error(e)
             }
@@ -75,12 +79,21 @@ class FollowedStreamsDataSource(
                     list.add(stream)
                 }
             }
-            list.sortByDescending { it.viewerCount }
+            val sortedList = sortStreams(list)
             LoadResult.Page(
-                data = list,
+                data = sortedList,
                 prevKey = null,
                 nextKey = result?.nextKey
             )
+        }
+    }
+
+
+    private fun sortStreams(streams: List<Stream>): List<Stream> {
+        return when (sort) {
+            "VIEWER_COUNT_ASC" -> streams.sortedBy { it.viewerCount ?: 0 }
+            "RECENT" -> streams.sortedByDescending { it.createdAt.orEmpty() }
+            else -> streams.sortedByDescending { it.viewerCount ?: 0 }
         }
     }
 
