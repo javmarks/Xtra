@@ -195,6 +195,13 @@ class FollowMediaFragment : Fragment(), Scrollable, FragmentHost {
         super.onSaveInstanceState(outState)
     }
 
+    fun updateSortBar(sortText: CharSequence) {
+        _binding?.let {
+            it.sortBar.sortText.text = getString(R.string.sort_by, sortText)
+            it.sortBar.filtersText.visibility = View.GONE
+        }
+    }
+
     override fun scrollToTop() {
         binding.appBar.setExpanded(true, true)
         (currentFragment as? Scrollable)?.scrollToTop()
