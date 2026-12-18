@@ -140,7 +140,7 @@ class TopStreamsFragment : PagedListFragment(), Scrollable, StreamsSortDialog.On
             if (viewModel.filter.value == null) {
                 val sortValues = viewModel.getGameSort("top_streams")
                 viewModel.setFilter(
-                    sort = sortValues?.streamSort,
+                    sort = sortValues?.streamSort ?: StreamsSortDialog.SORT_RECOMMENDED,
                     tags = args.tags ?: sortValues?.streamTags?.split(',')?.toTypedArray(),
                     languages = args.languages ?: sortValues?.streamLanguages?.split(',')?.toTypedArray(),
                 )
@@ -148,6 +148,7 @@ class TopStreamsFragment : PagedListFragment(), Scrollable, StreamsSortDialog.On
                     R.string.sort_by,
                     getString(
                         when (viewModel.sort) {
+                            StreamsSortDialog.SORT_RECOMMENDED -> R.string.recommended_for_you
                             SORT_VIEWERS -> R.string.viewers_high
                             SORT_VIEWERS_ASC -> R.string.viewers_low
                             RECENT -> R.string.recent
