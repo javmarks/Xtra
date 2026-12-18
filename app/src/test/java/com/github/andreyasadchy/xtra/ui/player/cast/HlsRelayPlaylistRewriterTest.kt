@@ -146,7 +146,7 @@ class HlsRelayPlaylistRewriterTest {
     @Test
     fun resolvesQueryOnlyReferencesAgainstCurrentPlaylistPath() {
         val rewritten = HlsRelayPlaylistRewriter.rewrite(
-            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI=\\"?audio=1\\"",
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI=\"?audio=1\"",
             "https://cdn.example/live/audio.m3u8?old=1"
         ) { uri ->
             assertEquals("https://cdn.example/live/audio.m3u8?audio=1", uri.toString())
@@ -183,7 +183,7 @@ class HlsRelayPlaylistRewriterTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMalformedUriAttributeInsteadOfLeavingItForRenderer() {
         HlsRelayPlaylistRewriter.rewrite(
-            "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\\"bad key.bin\\"\n",
+            "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"bad key.bin\"\n",
             "https://cdn.example/live/index.m3u8"
         ) { "/relay/key" }
     }
