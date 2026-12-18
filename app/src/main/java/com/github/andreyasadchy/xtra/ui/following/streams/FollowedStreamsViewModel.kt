@@ -9,6 +9,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
+import com.github.andreyasadchy.xtra.ui.common.StreamsSortDialog
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import com.github.andreyasadchy.xtra.XtraApp
 import com.github.andreyasadchy.xtra.repository.GraphQLRepository
 import com.github.andreyasadchy.xtra.repository.HelixRepository
@@ -24,9 +28,18 @@ class FollowedStreamsViewModel(
     private val localChannelFollowsRepository: LocalChannelFollowsRepository,
     private val graphQLRepository: GraphQLRepository,
     private val helixRepository: HelixRepository,
-) : ViewModel() {
+ ) : ViewModel() {
 
-    val flow = Pager(
+    private val preferences = applicationContext.prefs()
+    val sort = MutableStateFlow(preferences.getString("followed_streams_sort", StreamsSortDialog.SORT_RECOMMENDED) ?: StreamsSortDialog.SORT_RECOMMENDED)
+
+    fun setSort(value: String) {
+        preferences.edit().putString("followed_streams_sort", value).apply()
+        sort.value = value
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val flow = sort.flatMapLatest { selectedSort -> Pager(
         if (applicationContext.prefs().getString(C.COMPACT_STREAMS, "disabled") != "disabled") {
             PagingConfig(pageSize = 30, prefetchDistance = 10, initialLoadSize = 30)
         } else {
@@ -42,8 +55,9 @@ class FollowedStreamsViewModel(
             helixRepository = helixRepository,
             enableIntegrity = applicationContext.prefs().getBoolean(C.ENABLE_INTEGRITY, false),
             networkLibrary = applicationContext.prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),
+            sort = selectedSort,
         )
-    }.flow.cachedIn(viewModelScope)
+    }.flow }.cachedIn(viewModelScope)
 
     companion object {
         val FollowedStreamsViewModelFactory = viewModelFactory {
