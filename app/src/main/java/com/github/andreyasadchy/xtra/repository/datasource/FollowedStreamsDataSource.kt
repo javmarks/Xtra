@@ -99,8 +99,8 @@ class FollowedStreamsDataSource(
             "RELEVANCE" -> {
                 val channelCounts = recentChannelIds.groupingBy { it }.eachCount()
                 val gameCounts = recentGameIds.groupingBy { it }.eachCount()
-                val channelRecency = recentChannelIds.withIndex().associate { it.value to it.index }
-                val gameRecency = recentGameIds.withIndex().associate { it.value to it.index }
+                val channelRecency = recentChannelIds.distinct().withIndex().associate { it.value to it.index }
+                val gameRecency = recentGameIds.distinct().withIndex().associate { it.value to it.index }
                 streams.sortedWith(
                     compareByDescending<Stream> { stream ->
                         stream.channelId?.let { channelCounts[it] } ?: 0
