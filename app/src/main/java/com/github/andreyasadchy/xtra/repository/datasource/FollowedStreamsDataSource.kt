@@ -91,9 +91,14 @@ class FollowedStreamsDataSource(
 
     private fun sortStreams(streams: List<Stream>): List<Stream> {
         return when (sort) {
+            // The followed-live-streams endpoint does not expose Twitch's personalized
+            // browse relevance score. Preserve its native order rather than silently
+            // treating Recommended as Viewers (high to low).
+            "RELEVANCE" -> streams
+            "VIEWER_COUNT" -> streams.sortedByDescending { it.viewerCount ?: 0 }
             "VIEWER_COUNT_ASC" -> streams.sortedBy { it.viewerCount ?: 0 }
             "RECENT" -> streams.sortedByDescending { it.createdAt.orEmpty() }
-            else -> streams.sortedByDescending { it.viewerCount ?: 0 }
+            else -> streams
         }
     }
 
