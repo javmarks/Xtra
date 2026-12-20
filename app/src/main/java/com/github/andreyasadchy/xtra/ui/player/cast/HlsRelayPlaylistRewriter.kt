@@ -101,7 +101,7 @@ internal object HlsRelayPlaylistRewriter {
                     // resolution or a recognized video codec; retain the old fallback
                     // when the source provides no video metadata at all.
                     val attributes = tag.substringAfter(':')
-                    val resolution = Regex("""(?:^|,)RESOLUTION=\\d+x\\d+""", RegexOption.IGNORE_CASE)
+                    val resolution = Regex("""(?:^|,)RESOLUTION=\d+x\d+""", RegexOption.IGNORE_CASE)
                         .containsMatchIn(attributes)
                     val codecs = Regex("""(?:^|,)CODECS="([^"]+)"""", RegexOption.IGNORE_CASE)
                         .find(attributes)?.groupValues?.get(1).orEmpty()
