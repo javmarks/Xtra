@@ -18,6 +18,8 @@ class FollowedStreamsDataSource(
     private val enableIntegrity: Boolean,
     private val networkLibrary: String?,
     private val sort: String,
+    private val recentChannelIds: List<String> = emptyList(),
+    private val recentGameIds: List<String> = emptyList(),
 ) : PagingSource<Int, Stream>() {
     private var api: String? = null
     private var offset: String? = null
@@ -94,7 +96,18 @@ class FollowedStreamsDataSource(
             // The followed-live-streams endpoint does not expose Twitch's personalized
             // browse relevance score. Preserve its native order rather than silently
             // treating Recommended as Viewers (high to low).
-            "RELEVANCE" -> streams
+            "RELEVANCE" -> {
+                val channelRank = recentChannelIds.withIndex().associate { it.value to it.index }
+                val gameRank = recentGameIds.withIndex().associate { it.value to it.index }
+                streams.sortedWith(
+                    compareByDescending<Stream> { stream ->
+                        stream.channelId?.let { channelRank[it] }?.let { 10_000 - it } ?: 0
+                    }.thenByDescending { stream ->
+                        stream.gameId?.let { gameRank[it] }?.let { 5_000 - it } ?: 0
+                    }.thenByDescending { it.createdAt.orEmpty() }
+                        .thenByDescending { it.viewerCount ?: 0 }
+                )
+            }
             "VIEWER_COUNT" -> streams.sortedByDescending { it.viewerCount ?: 0 }
             "VIEWER_COUNT_ASC" -> streams.sortedBy { it.viewerCount ?: 0 }
             "RECENT" -> streams.sortedByDescending { it.createdAt.orEmpty() }
