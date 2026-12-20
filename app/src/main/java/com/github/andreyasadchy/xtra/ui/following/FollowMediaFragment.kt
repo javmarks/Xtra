@@ -195,9 +195,16 @@ class FollowMediaFragment : Fragment(), Scrollable, FragmentHost {
         super.onSaveInstanceState(outState)
     }
 
-    fun updateSortBar(sortText: CharSequence) {
+    fun updateSortBar(sort: String) {
+        val sortLabel = when (sort) {
+            com.github.andreyasadchy.xtra.ui.common.StreamsSortDialog.SORT_RECOMMENDED -> R.string.recommended_for_you
+            com.github.andreyasadchy.xtra.ui.common.StreamsSortDialog.SORT_VIEWERS -> R.string.viewers_high
+            com.github.andreyasadchy.xtra.ui.common.StreamsSortDialog.SORT_VIEWERS_ASC -> R.string.viewers_low
+            com.github.andreyasadchy.xtra.ui.common.StreamsSortDialog.RECENT -> R.string.recent
+            else -> R.string.recommended_for_you
+        }
         _binding?.let {
-            it.sortBar.sortText.text = getString(R.string.sort_by, sortText)
+            it.sortBar.sortText.text = getString(R.string.sort_by, getString(sortLabel))
             it.sortBar.filtersText.visibility = View.GONE
         }
     }
