@@ -188,17 +188,13 @@ class PlayerViewModel(
             val preferences = applicationContext.prefs()
             val channelHistory = preferences.getString("recommended_channel_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
             val gameHistory = preferences.getString("recommended_game_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
-            item.channelId?.let { id ->
-                channelHistory.remove(id)
-                channelHistory.add(0, id)
-            }
-            item.gameId?.let { id ->
-                gameHistory.remove(id)
-                gameHistory.add(0, id)
-            }
+            // Keep repeated observations: the player refreshes stream metadata every
+            // five minutes, giving the recommender a lightweight watch-frequency signal.
+            item.channelId?.let { id -> channelHistory.add(0, id) }
+            item.gameId?.let { id -> gameHistory.add(0, id) }
             preferences.edit()
-                .putString("recommended_channel_history", channelHistory.take(30).joinToString(","))
-                .putString("recommended_game_history", gameHistory.take(20).joinToString(","))
+                .putString("recommended_channel_history", channelHistory.take(120).joinToString(","))
+                .putString("recommended_game_history", gameHistory.take(120).joinToString(","))
                 .apply()
         }
     }
