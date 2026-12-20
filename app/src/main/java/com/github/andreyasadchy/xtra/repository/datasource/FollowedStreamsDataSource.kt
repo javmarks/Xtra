@@ -97,13 +97,19 @@ class FollowedStreamsDataSource(
             // browse relevance score. Preserve its native order rather than silently
             // treating Recommended as Viewers (high to low).
             "RELEVANCE" -> {
-                val channelRank = recentChannelIds.withIndex().associate { it.value to it.index }
-                val gameRank = recentGameIds.withIndex().associate { it.value to it.index }
+                val channelCounts = recentChannelIds.groupingBy { it }.eachCount()
+                val gameCounts = recentGameIds.groupingBy { it }.eachCount()
+                val channelRecency = recentChannelIds.withIndex().associate { it.value to it.index }
+                val gameRecency = recentGameIds.withIndex().associate { it.value to it.index }
                 streams.sortedWith(
                     compareByDescending<Stream> { stream ->
-                        stream.channelId?.let { channelRank[it] }?.let { 10_000 - it } ?: 0
+                        stream.channelId?.let { channelCounts[it] } ?: 0
                     }.thenByDescending { stream ->
-                        stream.gameId?.let { gameRank[it] }?.let { 5_000 - it } ?: 0
+                        stream.gameId?.let { gameCounts[it] } ?: 0
+                    }.thenByDescending { stream ->
+                        stream.channelId?.let { channelRecency[it] }?.let { recentChannelIds.size - it } ?: 0
+                    }.thenByDescending { stream ->
+                        stream.gameId?.let { gameRecency[it] }?.let { recentGameIds.size - it } ?: 0
                     }.thenByDescending { it.createdAt.orEmpty() }
                         .thenByDescending { it.viewerCount ?: 0 }
                 )
