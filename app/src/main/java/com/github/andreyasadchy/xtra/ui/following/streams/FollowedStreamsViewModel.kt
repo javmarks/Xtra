@@ -56,6 +56,8 @@ class FollowedStreamsViewModel(
             enableIntegrity = applicationContext.prefs().getBoolean(C.ENABLE_INTEGRITY, false),
             networkLibrary = applicationContext.prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),
             sort = selectedSort,
+            recentChannelIds = applicationContext.prefs().getStringSet("recommended_channel_history", emptySet()).orEmpty().toList(),
+            recentGameIds = applicationContext.prefs().getStringSet("recommended_game_history", emptySet()).orEmpty().toList(),
         )
     }.flow }.cachedIn(viewModelScope)
 
