@@ -185,20 +185,21 @@ class PlayerViewModel(
         }
         stream.value = loadedStream
         loadedStream?.let { item ->
-            applicationContext.prefs().edit().apply {
-                item.channelId?.let { id ->
-                    val history = getString("recommended_channel_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
-                    history.remove(id)
-                    history.add(0, id)
-                    putString("recommended_channel_history", history.take(30).joinToString(","))
-                }
-                item.gameId?.let { id ->
-                    val history = getString("recommended_game_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
-                    history.remove(id)
-                    history.add(0, id)
-                    putString("recommended_game_history", history.take(20).joinToString(","))
-                }
-            }.apply()
+            val preferences = applicationContext.prefs()
+            val channelHistory = preferences.getString("recommended_channel_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
+            val gameHistory = preferences.getString("recommended_game_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
+            item.channelId?.let { id ->
+                channelHistory.remove(id)
+                channelHistory.add(0, id)
+            }
+            item.gameId?.let { id ->
+                gameHistory.remove(id)
+                gameHistory.add(0, id)
+            }
+            preferences.edit()
+                .putString("recommended_channel_history", channelHistory.take(30).joinToString(","))
+                .putString("recommended_game_history", gameHistory.take(20).joinToString(","))
+                .apply()
         }
     }
 
