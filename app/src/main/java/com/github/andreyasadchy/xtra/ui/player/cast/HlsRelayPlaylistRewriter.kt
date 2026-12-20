@@ -80,7 +80,7 @@ internal object HlsRelayPlaylistRewriter {
      */
     fun simplifyMasterPlaylistForDlna(playlist: String): DlnaMasterPlaylistResult {
         val lines = playlist.lineSequence().map { it.trim() }.toList()
-        data class Variant(val tag: String, val uri: String, val bandwidth: Long?)
+        data class Variant(val tag: String, val uri: String, val bandwidth: Long?, val hasVideo: Boolean)
         val variants = mutableListOf<Variant>()
         var index = 0
         while (index < lines.size) {
@@ -94,7 +94,22 @@ internal object HlsRelayPlaylistRewriter {
                     val bandwidth = Regex("""(?:^|,)BANDWIDTH=(\d+)""", RegexOption.IGNORE_CASE)
                         .find(tag.substringAfter(':'))
                         ?.groupValues?.get(1)?.toLongOrNull()
-                    variants += Variant(tag, lines[uriIndex], bandwidth)
+                    // A master can contain audio-only renditions alongside video
+                    // variants. Selecting solely by bandwidth can accidentally hand a
+                    // DLNA renderer an audio-only playlist, producing sound with a
+                    // black picture. Prefer variants explicitly advertising a video
+                    // resolution or a recognized video codec; retain the old fallback
+                    // when the source provides no video metadata at all.
+                    val attributes = tag.substringAfter(':')
+                    val resolution = Regex("""(?:^|,)RESOLUTION=\\d+x\\d+""", RegexOption.IGNORE_CASE)
+                        .containsMatchIn(attributes)
+                    val codecs = Regex("""(?:^|,)CODECS="([^"]+)"""", RegexOption.IGNORE_CASE)
+                        .find(attributes)?.groupValues?.get(1).orEmpty()
+                    val hasVideoCodec = codecs.split(',').any { codec ->
+                        val value = codec.trim().lowercase()
+                        listOf("avc1", "avc3", "hvc1", "hev1", "vp09", "vp9", "av01", "dvhe", "dvh1", "mp4v").any(value::startsWith)
+                    }
+                    variants += Variant(tag, lines[uriIndex], bandwidth, resolution || hasVideoCodec)
                 }
             }
             index++
@@ -105,7 +120,9 @@ internal object HlsRelayPlaylistRewriter {
 
         // Prefer the least demanding rendition until the renderer demonstrates
         // that it can follow a multi-variant master playlist.
-        val selected = variants.minByOrNull { it.bandwidth ?: Long.MAX_VALUE }!!
+        val videoVariants = variants.filter { it.hasVideo }
+        val candidates = videoVariants.ifEmpty { variants }
+        val selected = candidates.minByOrNull { it.bandwidth ?: Long.MAX_VALUE }!!
         val version = lines.firstOrNull { it.startsWith("#EXT-X-VERSION:", ignoreCase = true) }
         val output = buildList {
             add("#EXTM3U")
