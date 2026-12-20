@@ -187,16 +187,16 @@ class PlayerViewModel(
         loadedStream?.let { item ->
             applicationContext.prefs().edit().apply {
                 item.channelId?.let { id ->
-                    val history = getStringSet("recommended_channel_history", emptySet()).orEmpty().toMutableList()
+                    val history = getString("recommended_channel_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
                     history.remove(id)
                     history.add(0, id)
-                    putStringSet("recommended_channel_history", history.take(30).toSet())
+                    putString("recommended_channel_history", history.take(30).joinToString(","))
                 }
                 item.gameId?.let { id ->
-                    val history = getStringSet("recommended_game_history", emptySet()).orEmpty().toMutableList()
+                    val history = getString("recommended_game_history", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableList()
                     history.remove(id)
                     history.add(0, id)
-                    putStringSet("recommended_game_history", history.take(20).toSet())
+                    putString("recommended_game_history", history.take(20).joinToString(","))
                 }
             }.apply()
         }
