@@ -119,6 +119,26 @@ class HlsRelayPlaylistRewriterTest {
     }
 
     @Test
+    fun prefersLowestBandwidthVideoVariantOverLowerBandwidthAudioOnlyVariant() {
+        val playlist = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=96000,CODECS="mp4a.40.2"
+            /relay/audio-only.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=650000,CODECS="avc1.4d401e,mp4a.40.2",RESOLUTION=640x360
+            /relay/video-low.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2400000,CODECS="avc1.640028,mp4a.40.2",RESOLUTION=1280x720
+            /relay/video-high.m3u8
+        """.trimIndent()
+
+        val result = HlsRelayPlaylistRewriter.simplifyMasterPlaylistForDlna(playlist)
+
+        assertEquals(3, result.variantCount)
+        assertEquals(650000L, result.selectedBandwidth)
+        assertTrue(result.playlist.contains("/relay/video-low.m3u8"))
+        assertTrue(!result.playlist.contains("/relay/audio-only.m3u8"))
+    }
+
+    @Test
     fun preservesCrLfTrailingNewlineAndResourceLineWhitespace() {
         val playlist = "#EXTM3U\r\n  segment.ts?sig=1  \r\n"
         val rewritten = HlsRelayPlaylistRewriter.rewrite(
