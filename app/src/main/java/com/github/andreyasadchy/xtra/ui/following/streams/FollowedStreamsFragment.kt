@@ -31,6 +31,7 @@ import com.github.andreyasadchy.xtra.ui.following.streams.FollowedStreamsViewMod
 import com.github.andreyasadchy.xtra.ui.top.TopStreamsFragmentDirections
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.prefs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -84,6 +85,16 @@ class FollowedStreamsFragment : PagedListFragment(), Scrollable, Sortable, OnFil
             }
         }
         initializeAdapter(binding, pagingAdapter, enableScrollTopButton = false)
+
+        // Refresh followed live data only while this tab is visible.
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(60_000L)
+                    pagingAdapter.refresh()
+                }
+            }
+        }
     }
 
 
@@ -107,7 +118,7 @@ class FollowedStreamsFragment : PagedListFragment(), Scrollable, Sortable, OnFil
 
     override fun onChange(sort: String, sortText: CharSequence, tags: Array<String>, languages: Array<String>, changed: Boolean, saveFilters: Boolean, saveSort: Boolean, saveDefault: Boolean) {
         viewModel.setSort(sort)
-        (parentFragment as? com.github.andreyasadchy.xtra.ui.following.FollowMediaFragment)?.updateSortBar(sortText)
+        (parentFragment as? com.github.andreyasadchy.xtra.ui.following.FollowMediaFragment)?.updateSortBar(sort)
     }
 
     override fun deleteSavedSort() = Unit
