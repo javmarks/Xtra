@@ -26,6 +26,7 @@ import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.NetworkUtils
 import com.github.andreyasadchy.xtra.util.NetworkUtils.executeAsync
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
+import com.github.andreyasadchy.xtra.util.prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -53,6 +54,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class PlayerViewModel(
+    private val applicationContext: android.content.Context,
     private val httpEngine: Lazy<HttpEngine?>,
     private val cronetEngine: Lazy<CronetEngine?>,
     private val cronetExecutor: Lazy<ExecutorService>,
@@ -117,7 +119,7 @@ class PlayerViewModel(
     }
 
     private suspend fun updateStreamInfo(channelId: String?, channelLogin: String?, networkLibrary: String?, helixHeaders: Map<String, String>, gqlHeaders: Map<String, String>, enableIntegrity: Boolean) {
-        stream.value = try {
+        val loadedStream = try {
             val response = graphQLRepository.loadQueryUsersStream(
                 networkLibrary = networkLibrary,
                 headers = gqlHeaders,
@@ -180,6 +182,23 @@ class PlayerViewModel(
                     )
                 }
             }
+        }
+        stream.value = loadedStream
+        loadedStream?.let { item ->
+            applicationContext.prefs().edit().apply {
+                item.channelId?.let { id ->
+                    val history = getStringSet("recommended_channel_history", emptySet()).orEmpty().toMutableList()
+                    history.remove(id)
+                    history.add(0, id)
+                    putStringSet("recommended_channel_history", history.take(30).toSet())
+                }
+                item.gameId?.let { id ->
+                    val history = getStringSet("recommended_game_history", emptySet()).orEmpty().toMutableList()
+                    history.remove(id)
+                    history.add(0, id)
+                    putStringSet("recommended_game_history", history.take(20).toSet())
+                }
+            }.apply()
         }
     }
 
@@ -671,7 +690,7 @@ class PlayerViewModel(
             initializer {
                 val application = (this[APPLICATION_KEY] as XtraApp)
                 val xtraModule = application.xtraModule
-                PlayerViewModel(xtraModule.httpEngine, xtraModule.cronetEngine, xtraModule.cronetExecutor, xtraModule.okHttpClient, xtraModule.json, xtraModule.graphQLRepository, xtraModule.helixRepository, xtraModule.playerRepository, xtraModule.bookmarksRepository, xtraModule.localChannelFollowsRepository, xtraModule.notificationsRepository)
+                PlayerViewModel(application.applicationContext, xtraModule.httpEngine, xtraModule.cronetEngine, xtraModule.cronetExecutor, xtraModule.okHttpClient, xtraModule.json, xtraModule.graphQLRepository, xtraModule.helixRepository, xtraModule.playerRepository, xtraModule.bookmarksRepository, xtraModule.localChannelFollowsRepository, xtraModule.notificationsRepository)
             }
         }
     }
